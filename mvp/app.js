@@ -1,16 +1,16 @@
 /* ==========================================================================
-   TerraRisk — Moteur Interactif MVP (100 % autonome, zéro dépendance réseau)
-   Calibré sur les référentiels Calvados (Phases 2, 3 & 4 vérifiées)
+   TerraRisk v2 — Moteur SaaS Interactif (100 % autonome, zéro dépendance JS)
+   Formules vérifiées Phases 2, 3 & 4 · Graphiques SVG interactifs + Tooltips
    ========================================================================== */
 
 const REF = {
   fc: {
-    nTotal: 9.2,          // kg CO2e / kg N (3.9 fab+transp + 5.3 N2O champ)
-    gnr: 3.16,            // kg CO2e / L
-    stockProg: 0.35,      // tCO2e / ha / an
-    stockAvance: 0.50,    // tCO2e / ha / an
-    haiePgdh: 3.5,        // tCO2e / km / an
-    haieBois: 1.3         // tCO2e / km / an
+    nTotal: 9.2,
+    gnr: 3.16,
+    stockProg: 0.35,
+    stockAvance: 0.50,
+    haiePgdh: 3.5,
+    haieBois: 1.3
   },
   px: { azoteKgN: 1.25, gnrL: 1.15 },
   aides: {
@@ -59,28 +59,39 @@ const REF = {
 };
 
 const STATE = {
-  farm: 'plaine',     // 'plaine' | 'bocage'
-  phase: 'an1_3',     // 'an1_3' | 'an4_plus'
-  preset: 'S2',       // 'S0' | 'S1' | 'S2' | 'custom'
-  tab: 'sim',
+  farm: 'plaine',
+  phase: 'an1_3',
+  preset: 'S2',
+  view: 'overview',
   marketSeries: 'ble',
-  radarCouv: 60,      // % couvert récolte (plaine) ou aliments (bocage)
+  radarCouv: 60,
   radarPrixPlaine: 213,
   radarPrixBocage: 452,
   chocPreset: 'base',
   stressPrix: 0,
   stressRdt: 0,
   stressIntr: 0,
-  lastCalc: null
+  lastCalc: null,
+  lastScore: null
 };
 
+const SVG_ICO = {
+  shield: '<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>',
+  scale:  '<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>',
+  bell:   '<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+  alert:  '<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+  check:  '<svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>',
+  trend:  '<svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>'
+};
+
+const fmtInt = (n) => Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
 const fmtEur = (n) => {
   const r = Math.round(n);
-  return (r >= 0 ? '' : '-') + Math.abs(r).toLocaleString('fr-FR') + ' €';
+  return (r >= 0 ? '' : '-') + fmtInt(r) + '\u00A0€';
 };
 const fmtSigned = (n) => {
   const r = Math.round(n);
-  return (r > 0 ? '+' : r < 0 ? '-' : '') + Math.abs(r).toLocaleString('fr-FR') + ' €';
+  return (r > 0 ? '+' : r < 0 ? '-' : '') + fmtInt(r) + '\u00A0€';
 };
 const fmtDec = (n, d = 1) => Number(n).toFixed(d).replace('.', ',');
 
@@ -90,7 +101,17 @@ function percentile36m(key, val) {
   return { pct: Math.round((below / arr.length) * 100), min: arr[0], max: arr[arr.length - 1] };
 }
 
-/* ---------- CALCUL PLAINE ---------- */
+function paintAllSliders() {
+  document.querySelectorAll('input[type="range"]').forEach(el => {
+    const min = Number(el.min || 0);
+    const max = Number(el.max || 100);
+    const val = Number(el.value || 0);
+    const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+    el.style.setProperty('--pct', `${Math.max(0, Math.min(100, pct))}%`);
+  });
+}
+
+/* ---------- CALCUL PLAINE (Formule certifiée Phase 2) ---------- */
 function readPlaineInputs() {
   return {
     sau: Number(document.getElementById('p-sau').value),
@@ -109,7 +130,6 @@ function calcPlaine(inp, phase) {
   const sau = inp.sau;
   const partLeg = inp.legPct / 100;
   const rest = 1 - partLeg;
-  // Répartition proportionnelle au modèle Calvados (75/35/30/20 = 46.875% / 21.875% / 18.75% / 12.5%)
   const asso = {
     ble: sau * rest * 0.46875,
     colza: sau * rest * 0.21875,
@@ -119,13 +139,12 @@ function calcPlaine(inp, phase) {
     feverole: sau * (partLeg / 2)
   };
 
-  // Calibrage réaliste de l'effet transition selon l'intensité de baisse N + légumineuses
   const intensite = Math.min(1, (inp.redN / 25 + inp.legPct / 17.5) / 2);
   const rdtChocPct = phase === 'an1_3' ? (-7 * intensite) : (-1 * intensite);
   const rdtFactor = 1 + rdtChocPct / 100;
   const surcoutCouvertsHa = Math.round(45 * intensite);
   const econGnrHa = Math.round(22 * intensite);
-  const couvertsHa = sau * (0.125 + 0.5625 * intensite); // de 20 ha (S0) à 110 ha (S2) sur 160 ha
+  const couvertsHa = sau * (0.125 + 0.5625 * intensite);
 
   let ca = 0, charges = 0, nTotal = 0, nRef = 0, iftTot = 0, iftRef = 0, tBle = 0, tColza = 0, haLeg = 0;
   for (const [k, ha] of Object.entries(asso)) {
@@ -144,7 +163,6 @@ function calcPlaine(inp, phase) {
     iftTot += ha * c.ift * (1 - inp.redIft / 100);
   }
 
-  // Référence S0 proportionnelle à la SAU
   const s0Asso = { ble: sau * 0.46875, colza: sau * 0.21875, orge: sau * 0.1875, mais: sau * 0.125 };
   for (const [k, ha] of Object.entries(s0Asso)) {
     nRef += ha * REF.cultures[k].n;
@@ -158,7 +176,6 @@ function calcPlaine(inp, phase) {
   const co2Stock = couvertsHa * tauxStock;
   const co2Total = co2N + co2Gnr + co2Stock;
 
-  // Empilement aides + Arbitrage Anti-Double-Comptage Scope 3 vs LBC
   const eco = sau * (inp.ecoSup ? REF.aides.ecoSup : REF.aides.ecoBase);
   const legAide = haLeg * REF.aides.legGraines;
   const pse = inp.pse ? sau * REF.aides.psePlaine : 0;
@@ -171,7 +188,7 @@ function calcPlaine(inp, phase) {
     if (filBrut + lbcSolSeul >= lbcBrut) {
       filiere = filBrut;
       lbc = lbcSolSeul;
-      arbCarbone = `Anti-double-comptage Scope 3 appliqué : Prime filière immédiate (${fmtEur(filiere)}) pour blé/colza + LBC limité au stockage sols indépendant (${fmtEur(lbc)} sur ${fmtDec(co2Stock)} tCO₂).`;
+      arbCarbone = `Anti-double-comptage Scope 3 : Prime filière immédiate (${fmtEur(filiere)}) sur blé/colza + LBC cantonné au stockage sols indépendant (${fmtEur(lbc)} sur ${fmtDec(co2Stock)} tCO₂).`;
     } else {
       filiere = 0;
       lbc = lbcBrut;
@@ -185,7 +202,6 @@ function calcPlaine(inp, phase) {
   const margeHors = ca - charges;
   const margeAvec = margeHors + totalAides;
 
-  // Point mort blé
   const ble = REF.cultures.ble;
   const rdtBle = ble.rdt * rdtFactor;
   const coutBleHa = (ble.n * (1 - inp.redN / 100)) * REF.px.azoteKgN + ble.op - (inp.redIft / 100) * (ble.ift * 28) - econGnrHa * REF.px.gnrL + surcoutCouvertsHa + ble.str;
@@ -194,13 +210,14 @@ function calcPlaine(inp, phase) {
 
   return {
     type: 'plaine', sau, ca, charges, margeHors, margeAvec, totalAides,
+    bonusOverridden: false,
     aidesDetail: [
-      { nom: inp.ecoSup ? 'Éco-régime Sup.' : 'Éco-régime Base', val: eco },
-      { nom: 'Aide Légum.', val: legAide },
-      { nom: 'PSE Captage', val: pse },
-      { nom: 'Prime Scope 3', val: filiere },
-      { nom: 'LBC Carbone', val: lbc },
-      { nom: 'Prêt Vert', val: bonif }
+      { nom: inp.ecoSup ? 'Éco-régime' : 'Éco-régime', val: eco, tag: inp.ecoSup ? 'PAC Sup.' : 'PAC Base' },
+      { nom: 'Aide Lég.', val: legAide, tag: 'PAC Couplée' },
+      { nom: 'PSE Eau', val: pse, tag: 'AESN' },
+      { nom: 'Scope 3', val: filiere, tag: 'Filière' },
+      { nom: 'LBC Sols', val: lbc, tag: 'Carbone' },
+      { nom: 'Prêt Vert', val: bonif, tag: 'Banque' }
     ],
     pmAvant, pmApres, pmRefS0: 195.7,
     unitePM: '€/t blé',
@@ -216,7 +233,7 @@ function calcPlaine(inp, phase) {
   };
 }
 
-/* ---------- CALCUL BOCAGE ---------- */
+/* ---------- CALCUL BOCAGE (Formule certifiée Phase 2) ---------- */
 function readBocageInputs() {
   return {
     sau: Number(document.getElementById('b-sau').value),
@@ -259,7 +276,6 @@ function calcBocage(inp, phase) {
   const surcoutImpl = 5800 * scaleSau * (inp.redSoja / 60);
   const charges = chargesRef - econAlim - econEngrais - econCerSurf + surcoutImpl;
 
-  // Carbone
   const nEvite = 13200 * scaleSau * (inp.redN / 100);
   const co2N = (nEvite * REF.fc.nTotal) / 1000;
   const redEmprLait = 0.13 * (inp.redSoja / 60);
@@ -269,17 +285,16 @@ function calcBocage(inp, phase) {
   const co2Bois = (pgdhActif && intensite >= 0.7) ? inp.haiesKm * REF.fc.haieBois : 0;
   const co2Total = co2N + co2Troupeau + co2Haies + co2Bois;
 
-  // Empilement + 2 Arbitrages réglementaires
   const eco = sau * (inp.ecoSup ? REF.aides.ecoSup : REF.aides.ecoBase);
   const legAide = haLegFourr * REF.aides.legFourr;
 
   const mBonus = (inp.bonusHaies && inp.haiesKm >= 2) ? sau * REF.aides.bonusHaies : 0;
   const mPse = inp.pse ? sau * REF.aides.pseBocage : 0;
-  let bonusRet = mBonus, pseRet = mPse, arbHaies = null;
+  let bonusRet = mBonus, pseRet = mPse, arbHaies = null, bonusOverridden = false;
   if (mBonus > 0 && mPse > 0) {
     if (mPse >= mBonus) {
-      bonusRet = 0; pseRet = mPse;
-      arbHaies = `Non-cumul PAC / PSE appliqué : PSE Herbe & Bocage AESN retenu (${fmtEur(mPse)}) car supérieur au Bonus Haies PAC (${fmtEur(mBonus)}).`;
+      bonusRet = 0; pseRet = mPse; bonusOverridden = true;
+      arbHaies = `Non-cumul PAC / PSE appliqué : PSE Herbe & Bocage AESN retenu (${fmtEur(mPse)}) car supérieur au Bonus Haies PAC (${fmtEur(mBonus)} bloqué).`;
     } else {
       pseRet = 0; bonusRet = mBonus;
       arbHaies = `Non-cumul PAC / PSE appliqué : Bonus Haies PAC retenu (${fmtEur(mBonus)}) > PSE (${fmtEur(mPse)}).`;
@@ -293,7 +308,7 @@ function calcBocage(inp, phase) {
     const lbcHaiesSeul = (co2Haies + co2Bois) * REF.aides.lbcT;
     if (filBrut + lbcHaiesSeul >= lbcBrut) {
       filiere = filBrut; lbc = lbcHaiesSeul;
-      arbCarbone = `Anti-double-comptage Scope 3 appliqué : Prime lait immédiate (${fmtEur(filiere)}) + LBC Méthode Haies SYMBIOSE conservé séparément (${fmtEur(lbc)} sur ${fmtDec(co2Haies + co2Bois)} tCO₂ haies).`;
+      arbCarbone = `Anti-double-comptage Scope 3 : Prime lait immédiate (${fmtEur(filiere)}) + LBC Méthode Haies SYMBIOSE conservé séparément (${fmtEur(lbc)} sur ${fmtDec(co2Haies + co2Bois)} tCO₂ haies).`;
     } else {
       filiere = 0; lbc = lbcBrut;
       arbCarbone = `LBC CarbonAgri + Haies retenu (${fmtEur(lbc)}) > Prime lait.`;
@@ -311,13 +326,14 @@ function calcBocage(inp, phase) {
 
   return {
     type: 'bocage', sau, volKL, ca, caLait, caAutres: caCer + caViande, charges, margeHors, margeAvec, totalAides,
+    bonusOverridden,
     aidesDetail: [
-      { nom: inp.ecoSup ? 'Éco-régime Sup.' : 'Éco-régime Base', val: eco },
-      { nom: 'Aide Méteils', val: legAide },
-      { nom: pseRet > 0 ? 'PSE Bocage AESN' : 'Bonus Haies PAC', val: pseRet > 0 ? pseRet : bonusRet },
-      { nom: 'Prime Lait Scope 3', val: filiere },
-      { nom: 'LBC Haies/Agri', val: lbc },
-      { nom: 'Prêt Vert', val: bonif }
+      { nom: 'Éco-régime', val: eco, tag: inp.ecoSup ? 'PAC Sup.' : 'PAC Base' },
+      { nom: 'Méteils', val: legAide, tag: 'PAC Fourr.' },
+      { nom: pseRet > 0 ? 'PSE Bocage' : 'Bonus Haies', val: pseRet > 0 ? pseRet : bonusRet, tag: pseRet > 0 ? 'AESN' : 'PAC' },
+      { nom: 'Prime Lait', val: filiere, tag: 'Scope 3' },
+      { nom: 'LBC Haies', val: lbc, tag: 'SYMBIOSE' },
+      { nom: 'Prêt Vert', val: bonif, tag: 'Banque' }
     ],
     pmAvant, pmApres, pmRefS0: 470.1,
     unitePM: '€/1 000 L',
@@ -357,26 +373,26 @@ function evalStress(calc, tauxCouvPct, choc) {
   const ebe = margeChoc + calc.dpb + calc.amortPourEBE;
   const dscr = Number((ebe / calc.annuites).toFixed(2));
   const statut = dscr >= 1.25 ? 'green' : (dscr >= 1.0 ? 'orange' : 'red');
-  const label = dscr >= 1.25 ? 'VERT (Bancable)' : (dscr >= 1.0 ? 'ORANGE (Vigilance)' : 'ROUGE (Risque défaut)');
+  const label = dscr >= 1.25 ? 'Bancable' : (dscr >= 1.0 ? 'Vigilance' : 'Ligne trésorerie');
   return { margeChoc, ebe, dscr, statut, label };
 }
 
 function getStandardChocs(type) {
   if (type === 'plaine') {
     return [
-      { id: 'base', nom: 'Situation de base', dPrix: 0, dRdt: 0, dIntr: 0, fourrage: 0 },
-      { id: 'prix', nom: 'Choc 1 : Chute prix (-25 %)', dPrix: -0.25, dRdt: 0, dIntr: 0, fourrage: 0 },
-      { id: 'climat', nom: 'Choc 2 : Climat (-20 % rendement)', dPrix: 0, dRdt: -0.20, dIntr: 0, fourrage: 0 },
-      { id: 'intrants', nom: 'Choc 3 : Intrants (+40 % azote)', dPrix: 0, dRdt: 0, dIntr: 0.40, fourrage: 0 },
-      { id: 'double', nom: 'Choc 4 : Double crise (-15 % px, -15 % rdt, +15 % intr.)', dPrix: -0.15, dRdt: -0.15, dIntr: 0.15, fourrage: 0 }
+      { id: 'base', short: 'Situation de base', nom: 'Situation de base', dPrix: 0, dRdt: 0, dIntr: 0, fourrage: 0 },
+      { id: 'prix', short: 'Choc Prix (-25 %)', nom: 'Choc 1 : Chute prix grains (-25 %)', dPrix: -0.25, dRdt: 0, dIntr: 0, fourrage: 0 },
+      { id: 'climat', short: 'Choc Climat (-20 % rdt)', nom: 'Choc 2 : Aléa climatique (-20 % rendement)', dPrix: 0, dRdt: -0.20, dIntr: 0, fourrage: 0 },
+      { id: 'intrants', short: 'Choc Intrants (+40 % N)', nom: 'Choc 3 : Tension intrants (+40 % azote)', dPrix: 0, dRdt: 0, dIntr: 0.40, fourrage: 0 },
+      { id: 'double', short: 'Double Crise', nom: 'Choc 4 : Double crise (-15 % px, -15 % rdt, +15 % intr.)', dPrix: -0.15, dRdt: -0.15, dIntr: 0.15, fourrage: 0 }
     ];
   }
   return [
-    { id: 'base', nom: 'Situation de base', dPrix: 0, dRdt: 0, dIntr: 0, fourrage: 0 },
-    { id: 'prix', nom: 'Choc 1 : Chute prix lait (-15 %, -71 €/kL)', dPrix: -0.15, dRdt: 0, dIntr: 0, fourrage: 0 },
-    { id: 'climat', nom: 'Choc 2 : Sécheresse (-8 % lait + 12 k€ fourrage)', dPrix: 0, dRdt: -0.08, dIntr: 0.10, fourrage: 12000 },
-    { id: 'intrants', nom: 'Choc 3 : Effet ciseaux (+35 % alim/azote)', dPrix: 0, dRdt: 0, dIntr: 0.35, fourrage: 0 },
-    { id: 'double', nom: 'Choc 4 : Crise combinée (-10 % lait, +25 % alim, +8 k€)', dPrix: -0.10, dRdt: -0.04, dIntr: 0.25, fourrage: 8000 }
+    { id: 'base', short: 'Situation de base', nom: 'Situation de base', dPrix: 0, dRdt: 0, dIntr: 0, fourrage: 0 },
+    { id: 'prix', short: 'Choc Lait (-15 %)', nom: 'Choc 1 : Chute prix lait (-15 %, -71 €/kL)', dPrix: -0.15, dRdt: 0, dIntr: 0, fourrage: 0 },
+    { id: 'climat', short: 'Sécheresse (-8 % + 12 k€)', nom: 'Choc 2 : Sécheresse (-8 % lait + 12 k€ fourrage)', dPrix: 0, dRdt: -0.08, dIntr: 0.10, fourrage: 12000 },
+    { id: 'intrants', short: 'Effet ciseaux (+35 %)', nom: 'Choc 3 : Effet ciseaux (+35 % soja & azote)', dPrix: 0, dRdt: 0, dIntr: 0.35, fourrage: 0 },
+    { id: 'double', short: 'Crise combinée', nom: 'Choc 4 : Crise combinée (-10 % lait, +25 % alim, +8 k€)', dPrix: -0.10, dRdt: -0.04, dIntr: 0.25, fourrage: 8000 }
   ];
 }
 
@@ -396,151 +412,258 @@ function computeScore(calc, tauxCouvPct) {
   return { total: scoreMarge + scoreStress + scoreImpact, scoreMarge, scoreStress, scoreImpact, moyDscr };
 }
 
-/* ---------- GRAPHIQUE 1 : CASCADE WATERFALL SVG ---------- */
-function renderWaterfall(calc) {
+function getS0Calc(calc) {
+  return calc.type === 'plaine'
+    ? calcPlaine({ sau: calc.sau, legPct: 0, redN: 0, redIft: 0, ecoSup: false, pse: false, filiere: false, lbc: false, pret: false }, STATE.phase)
+    : calcBocage({ sau: calc.sau, laitKL: Number(document.getElementById('b-lait').value), haiesKm: calc.haiesKm, redSoja: 0, redN: 0, ecoSup: false, bonusHaies: false, pse: false, filiere: false, lbc: false, pret: false }, STATE.phase);
+}
+
+/* ---------- GRAPHIQUE 1 : CASCADE WATERFALL INTERACTIF ---------- */
+function renderWaterfallInto(calc, containerId, tooltipId) {
+  const container = document.getElementById(containerId);
+  const tooltip = document.getElementById(tooltipId);
+  if (!container) return;
+
   const items = [
-    { lbl: 'Marge hors aides', val: calc.margeHors, type: 'start' },
-    ...calc.aidesDetail.filter(a => Math.round(a.val) > 0).map(a => ({ lbl: a.nom, val: a.val, type: 'add' })),
-    { lbl: 'Marge TerraRisk', val: calc.margeAvec, type: 'total' }
+    { lbl: 'Marge brute', val: calc.margeHors, type: 'start', tag: 'Hors aides' },
+    ...calc.aidesDetail.filter(a => Math.round(a.val) > 0).map(a => ({ lbl: a.nom, val: a.val, type: 'add', tag: a.tag })),
+    { lbl: 'Marge Nette', val: calc.margeAvec, type: 'total', tag: 'TerraRisk' }
   ];
 
   let running = 0;
   const bars = items.map(it => {
     if (it.type === 'start') {
       running = it.val;
-      return { ...it, y0: Math.min(0, it.val), y1: Math.max(0, it.val) };
+      return { ...it, y0: Math.min(0, it.val), y1: Math.max(0, it.val), endLevel: running };
     }
     if (it.type === 'total') {
-      return { ...it, y0: Math.min(0, it.val), y1: Math.max(0, it.val) };
+      return { ...it, y0: Math.min(0, it.val), y1: Math.max(0, it.val), endLevel: it.val };
     }
     const prev = running;
     running += it.val;
-    return { ...it, y0: prev, y1: running };
+    return { ...it, y0: prev, y1: running, endLevel: running };
   });
 
   const allY = bars.flatMap(b => [b.y0, b.y1, 0]);
-  const maxVal = Math.max(...allY, 15000) * 1.16;
-  const minVal = Math.min(...allY, -5000) * 1.22;
-  const W = 760, H = 265, padL = 64, padR = 20, padT = 26, padB = 52;
+  const rawMax = Math.max(...allY, 15000);
+  const rawMin = Math.min(...allY, -5000);
+  const span = rawMax - rawMin;
+  const tickStep = span > 45000 ? 15000 : (span > 24000 ? 10000 : 5000);
+  const maxVal = Math.ceil((rawMax * 1.12) / tickStep) * tickStep;
+  const minVal = Math.floor((rawMin * 1.15) / tickStep) * tickStep;
+  const W = 740, H = 262, padL = 52, padR = 16, padT = 24, padB = 38;
   const plotW = W - padL - padR, plotH = H - padT - padB;
   const yScale = v => padT + ((maxVal - v) / (maxVal - minVal)) * plotH;
   const yZero = yScale(0);
   const step = plotW / bars.length;
-  const barW = Math.min(64, step * 0.62);
+  const barW = Math.min(58, step * 0.56);
 
   let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
-  // Grille horizontale
-  const ticks = 4;
-  for (let i = 0; i <= ticks; i++) {
-    const tv = minVal + (i / ticks) * (maxVal - minVal);
+  for (let tv = minVal; tv <= maxVal; tv += tickStep) {
     const ty = yScale(tv);
-    svg += `<line x1="${padL}" y1="${ty}" x2="${W - padR}" y2="${ty}" stroke="#E2E8F0" stroke-width="1"/>`;
-    svg += `<text x="${padL - 8}" y="${ty + 4}" text-anchor="end" font-size="11" fill="#64748B">${Math.round(tv / 1000)} k€</text>`;
+    const isZero = tv === 0;
+    svg += `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="${isZero ? 'rgba(13,31,25,0.5)' : 'rgba(13,31,25,0.08)'}" stroke-width="${isZero ? '1.3' : '1'}"/>`;
+    svg += `<text x="${padL - 8}" y="${(ty + 4).toFixed(1)}" text-anchor="end" font-size="10.5" font-family="Plus Jakarta Sans, sans-serif" font-weight="${isZero ? '700' : '600'}" fill="${isZero ? '#0D1F19' : '#6C7D77'}">${tv === 0 ? '0' : (tv / 1000) + 'k'}</text>`;
   }
-  // Ligne zéro
-  svg += `<line x1="${padL}" y1="${yZero}" x2="${W - padR}" y2="${yZero}" stroke="#10253A" stroke-width="1.6"/>`;
+
+  // Bridge connector lines
+  for (let idx = 0; idx < bars.length - 1; idx++) {
+    const b = bars[idx];
+    const x1 = padL + idx * step + step / 2 + barW / 2;
+    const x2 = padL + (idx + 1) * step + step / 2 - barW / 2;
+    const yConn = yScale(b.endLevel);
+    svg += `<line x1="${x1.toFixed(1)}" y1="${yConn.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${yConn.toFixed(1)}" stroke="rgba(13,31,25,0.22)" stroke-width="1" stroke-dasharray="3 3"/>`;
+  }
 
   bars.forEach((b, idx) => {
     const cx = padL + idx * step + step / 2;
     const x = cx - barW / 2;
     const top = yScale(Math.max(b.y0, b.y1));
     const bot = yScale(Math.min(b.y0, b.y1));
-    const h = Math.max(3, bot - top);
-    let fill = '#368B5E';
-    if (b.type === 'start') fill = b.val < 0 ? '#DC2626' : '#1B3B5A';
-    if (b.type === 'total') fill = b.val >= 0 ? '#10492E' : '#DC2626';
+    const h = Math.max(4, bot - top);
+    let fill = '#1E824C';
+    if (b.type === 'start') fill = b.val < 0 ? '#C83232' : '#10253A';
+    if (b.type === 'total') fill = b.val >= 0 ? '#0C231B' : '#C83232';
 
-    svg += `<rect x="${x}" y="${top}" width="${barW}" height="${h}" rx="5" fill="${fill}" />`;
-    const valTxt = b.type === 'add' ? `+${(b.val / 1000).toFixed(1)}k` : `${(b.val / 1000).toFixed(1)}k €`;
+    svg += `<g class="wf-bar" data-idx="${idx}" style="cursor:pointer;">`;
+    svg += `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="6" fill="${fill}" opacity="0.94" />`;
+    const valTxt = b.type === 'add' ? `+${(b.val / 1000).toFixed(1)}k` : `${(b.val / 1000).toFixed(1)}k`;
     const lblY = b.val < 0 && b.type !== 'add' ? bot + 14 : top - 7;
-    svg += `<text x="${cx}" y="${lblY}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${fill}">${valTxt}</text>`;
-
-    // Nom sur 1 ou 2 lignes
-    const words = b.lbl.split(' ');
-    const l1 = words.slice(0, 2).join(' ');
-    const l2 = words.slice(2).join(' ');
-    svg += `<text x="${cx}" y="${H - 26}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#334155">${l1}</text>`;
-    if (l2) svg += `<text x="${cx}" y="${H - 12}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#334155">${l2}</text>`;
+    svg += `<text x="${cx.toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" font-family="Plus Jakarta Sans, sans-serif" fill="${fill}">${valTxt}</text>`;
+    svg += `<text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="10.2" font-weight="600" fill="#465751">${b.lbl}</text>`;
+    svg += `</g>`;
   });
 
   svg += `</svg>`;
-  document.getElementById('chart-waterfall').innerHTML = svg;
+  container.innerHTML = svg;
+
+  // Bind interactive hover tooltips
+  const wrap = container.parentElement;
+  container.querySelectorAll('.wf-bar').forEach(g => {
+    g.addEventListener('mouseenter', () => {
+      const b = bars[Number(g.dataset.idx)];
+      g.querySelector('rect').setAttribute('opacity', '1');
+      const perUnit = calc.type === 'plaine'
+        ? `${Math.round(b.val / calc.sau)} €/ha`
+        : `${Math.round(b.val / calc.volKL)} €/1 000 L`;
+      const share = (b.type === 'add' && calc.totalAides > 0)
+        ? ` · ${Math.round((b.val / calc.totalAides) * 100)} % des aides`
+        : '';
+      tooltip.innerHTML = `<strong>${b.lbl} (${b.tag})</strong><div class="tt-val">${fmtSigned(b.val)} / an</div><div style="opacity:0.78;margin-top:2px;">${perUnit}${share}</div>`;
+      tooltip.classList.add('show');
+    });
+    g.addEventListener('mousemove', (e) => {
+      const rect = wrap.getBoundingClientRect();
+      tooltip.style.left = `${Math.max(85, Math.min(rect.width - 85, e.clientX - rect.left))}px`;
+      tooltip.style.top = `${Math.max(46, e.clientY - rect.top - 8)}px`;
+    });
+    g.addEventListener('mouseleave', () => {
+      g.querySelector('rect').setAttribute('opacity', '0.94');
+      tooltip.classList.remove('show');
+    });
+  });
 }
 
-/* ---------- GRAPHIQUE 2 : MARCHÉS HISTORIQUES 2021-2026 SVG ---------- */
+/* ---------- GRAPHIQUE 2 : HISTORIQUE MARCHÉS 2021-2026 + CROSSHAIR ---------- */
 function renderMarketChart(calc) {
   const sKey = STATE.marketSeries;
   const metaMap = {
-    ble:   { titre: 'Blé tendre MATIF vs Net Ferme Calvados (€/t)', unite: '€/t', color: '#10253A', base: -22, pm: calc.type === 'plaine' ? calc.pmApres : null },
-    colza: { titre: 'Colza Euronext/MATIF (€/t)', unite: '€/t', color: '#10492E', base: -20, pm: null },
-    azote: { titre: 'Ammonitrate 33,5 % (€/t — effet MACF 2026)', unite: '€/t', color: '#DC2626', base: 0, pm: null },
-    lait:  { titre: 'Prix du lait standard 38-32 France (€/1 000 L)', unite: '€/1 000 L', color: '#1E824C', base: 0, pm: calc.type === 'bocage' ? calc.pmApres : null },
-    soja:  { titre: 'Tourteau de soja Montoir (€/t)', unite: '€/t', color: '#D97706', base: 0, pm: null }
+    ble:   { titre: 'Blé tendre MATIF vs Net Ferme Calvados', unite: '€/t', color: '#0C231B', base: -22, pm: calc.type === 'plaine' ? calc.pmApres : null },
+    colza: { titre: 'Colza Euronext / MATIF', unite: '€/t', color: '#10492E', base: -20, pm: null },
+    azote: { titre: 'Ammonitrate 33,5 % (effet MACF 2026)', unite: '€/t', color: '#C83232', base: 0, pm: null },
+    lait:  { titre: 'Prix du lait standard 38-32 France', unite: '€/1 000 L', color: '#16794B', base: 0, pm: calc.type === 'bocage' ? calc.pmApres : null },
+    soja:  { titre: 'Tourteau de soja Montoir', unite: '€/t', color: '#C88A2B', base: 0, pm: null }
   };
   const m = metaMap[sKey];
   const vals = REF.hist.map(x => x[sKey]);
   const netVals = m.base !== 0 ? vals.map(v => v + m.base) : null;
-  const all = [...vals, ...(netVals || []), ...(m.pm ? [m.pm, m.pm + 30] : [])];
+  const all = [...vals, ...(netVals || []), ...(m.pm ? [m.pm, m.pm + 25] : [])];
   const maxV = Math.max(...all) * 1.08;
   const minV = Math.min(...all) * 0.90;
 
-  const W = 580, H = 250, padL = 54, padR = 16, padT = 22, padB = 34;
+  const W = 620, H = 266, padL = 52, padR = 18, padT = 22, padB = 34;
   const pW = W - padL - padR, pH = H - padT - padB;
   const xS = i => padL + (i / (REF.hist.length - 1)) * pW;
   const yS = v => padT + ((maxV - v) / (maxV - minV)) * pH;
 
-  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="mktGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${m.color}" stop-opacity="0.16" />
+        <stop offset="100%" stop-color="${m.color}" stop-opacity="0.01" />
+      </linearGradient>
+    </defs>`;
+
   for (let i = 0; i <= 4; i++) {
     const tv = minV + (i / 4) * (maxV - minV);
     const ty = yS(tv);
-    svg += `<line x1="${padL}" y1="${ty}" x2="${W - padR}" y2="${ty}" stroke="#E2E8F0" stroke-width="1"/>`;
-    svg += `<text x="${padL - 7}" y="${ty + 4}" text-anchor="end" font-size="10.5" fill="#64748B">${Math.round(tv)}</text>`;
+    svg += `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="rgba(13,31,25,0.08)" stroke-width="1"/>`;
+    svg += `<text x="${padL - 8}" y="${(ty + 4).toFixed(1)}" text-anchor="end" font-size="10" font-family="JetBrains Mono, monospace" fill="#6C7D77">${Math.round(tv)}</text>`;
   }
 
-  // Ligne Point mort si applicable
   if (m.pm) {
     const yPm = yS(m.pm);
-    svg += `<rect x="${padL}" y="${padT}" width="${pW}" height="${Math.max(0, yPm - padT)}" fill="#ECFDF5" opacity="0.55"/>`;
-    svg += `<line x1="${padL}" y1="${yPm}" x2="${W - padR}" y2="${yPm}" stroke="#D97706" stroke-width="2" stroke-dasharray="6 4"/>`;
-    svg += `<text x="${W - padR - 4}" y="${yPm - 6}" text-anchor="end" font-size="10.5" font-weight="700" fill="#B45309">Point mort TerraRisk : ${fmtDec(m.pm)} ${m.unite}</text>`;
+    svg += `<rect x="${padL}" y="${padT}" width="${pW}" height="${Math.max(0, yPm - padT).toFixed(1)}" fill="#ECFDF5" opacity="0.6"/>`;
+    svg += `<line x1="${padL}" y1="${yPm.toFixed(1)}" x2="${W - padR}" y2="${yPm.toFixed(1)}" stroke="#C88A2B" stroke-width="1.8" stroke-dasharray="6 4"/>`;
   }
 
-  // Courbe principale
-  const pathMain = vals.map((v, i) => `${i === 0 ? 'M' : 'L'}${xS(i).toFixed(1)},${yS(v).toFixed(1)}`).join(' ');
-  svg += `<path d="${pathMain}" fill="none" stroke="${m.color}" stroke-width="2.6" stroke-linejoin="round"/>`;
+  const linePts = vals.map((v, i) => `${xS(i).toFixed(1)},${yS(v).toFixed(1)}`);
+  const areaD = `M${xS(0).toFixed(1)},${(padT + pH).toFixed(1)} L${linePts.join(' L')} L${xS(vals.length - 1).toFixed(1)},${(padT + pH).toFixed(1)} Z`;
+  svg += `<path d="${areaD}" fill="url(#mktGrad)" />`;
+  svg += `<path d="M${linePts.join(' L')}" fill="none" stroke="${m.color}" stroke-width="2.4" stroke-linejoin="round"/>`;
 
-  // Courbe nette ferme Calvados (si base locale)
   if (netVals) {
-    const pathNet = netVals.map((v, i) => `${i === 0 ? 'M' : 'L'}${xS(i).toFixed(1)},${yS(v).toFixed(1)}`).join(' ');
-    svg += `<path d="${pathNet}" fill="none" stroke="#1E824C" stroke-width="2.2" stroke-dasharray="4 3"/>`;
+    const netPts = netVals.map((v, i) => `${xS(i).toFixed(1)},${yS(v).toFixed(1)}`);
+    svg += `<path d="M${netPts.join(' L')}" fill="none" stroke="#16794B" stroke-width="2" stroke-dasharray="4 3"/>`;
   }
 
-  // Points clés + labels années
+  // Opaque pill badge for Point mort placed cleanly in top-left open space (zero curve touch)
+  if (m.pm) {
+    const yPm = yS(m.pm);
+    const pillTxt = `Point mort : ${fmtDec(m.pm)} ${m.unite}`;
+    const pillW = Math.max(154, pillTxt.length * 6.5);
+    const pillY = Math.max(padT + 2, yPm - 24);
+    svg += `<rect x="${(padL + 6).toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW.toFixed(1)}" height="20" rx="6" fill="#FFFBEB" stroke="#D97706" stroke-width="1"/>`;
+    svg += `<text x="${(padL + 13).toFixed(1)}" y="${(pillY + 13.5).toFixed(1)}" font-size="10" font-weight="700" font-family="Plus Jakarta Sans, sans-serif" fill="#9A6516">${pillTxt}</text>`;
+  }
+
   REF.hist.forEach((h, i) => {
     if (i % 4 === 0 || i === REF.hist.length - 1) {
-      svg += `<text x="${xS(i)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="#64748B">${h.p}</text>`;
-    }
-    if (i === REF.hist.length - 1) {
-      const lastV = netVals ? netVals[i] : vals[i];
-      svg += `<circle cx="${xS(i)}" cy="${yS(lastV)}" r="4.5" fill="#FFFFFF" stroke="#10492E" stroke-width="2.5"/>`;
-      svg += `<text x="${xS(i) - 8}" y="${yS(lastV) - 9}" text-anchor="end" font-size="11" font-weight="800" fill="#10253A">Déc.26 : ${lastV} ${m.unite}</text>`;
+      svg += `<text x="${xS(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" fill="#6C7D77">${h.p}</text>`;
     }
   });
 
+  // Crosshair elements (hidden by default)
+  svg += `<line id="mkt-ch-line" x1="0" y1="${padT}" x2="0" y2="${padT + pH}" stroke="#0C231B" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>`;
+  svg += `<circle id="mkt-ch-dot" cx="0" cy="0" r="5" fill="#FFFFFF" stroke="${m.color}" stroke-width="2.5" opacity="0"/>`;
+
+  // End marker
+  const lastI = REF.hist.length - 1;
+  const lastV = netVals ? netVals[lastI] : vals[lastI];
+  svg += `<circle cx="${xS(lastI).toFixed(1)}" cy="${yS(lastV).toFixed(1)}" r="4.5" fill="#FFFFFF" stroke="#16794B" stroke-width="2.5"/>`;
+
+  // Interactive hover zone
+  svg += `<rect id="mkt-hit" x="${padL}" y="${padT}" width="${pW}" height="${pH}" fill="transparent" style="cursor:crosshair;"/>`;
   svg += `</svg>`;
-  document.getElementById('chart-market').innerHTML = svg;
+
+  const box = document.getElementById('chart-market');
+  const tt = document.getElementById('tt-market');
+  const wrap = document.getElementById('chart-market-wrap');
+  box.innerHTML = svg;
+
   document.getElementById('chart-market-legend').innerHTML = `
-    <span><i class="legend-dot" style="background:${m.color}"></i>${m.titre}</span>
-    ${netVals ? `<span><i class="legend-dot" style="background:#1E824C"></i>Net ferme Calvados (base ${m.base} €/t)</span>` : ''}
-    ${m.pm ? `<span><i class="legend-dot" style="background:#D97706"></i>Seuil de rentabilité TerraRisk</span>` : ''}
+    <span class="legend-item"><i class="legend-swatch" style="background:${m.color}"></i>${m.titre}</span>
+    ${netVals ? `<span class="legend-item"><i class="legend-swatch" style="background:#16794B"></i>Net ferme Calvados (base ${m.base} €/t)</span>` : ''}
+    ${m.pm ? `<span class="legend-item"><i class="legend-swatch" style="background:#C88A2B"></i>Point mort TerraRisk (${fmtDec(m.pm)} ${m.unite})</span>` : ''}
   `;
+
+  // Crosshair interaction
+  const hit = document.getElementById('mkt-hit');
+  const chLine = document.getElementById('mkt-ch-line');
+  const chDot = document.getElementById('mkt-ch-dot');
+  const svgEl = box.querySelector('svg');
+
+  hit.addEventListener('mousemove', (e) => {
+    const svgRect = svgEl.getBoundingClientRect();
+    const relX = ((e.clientX - svgRect.left) / svgRect.width) * W;
+    const idx = Math.max(0, Math.min(REF.hist.length - 1, Math.round(((relX - padL) / pW) * (REF.hist.length - 1))));
+    const cx = xS(idx);
+    const val = vals[idx];
+    const netV = netVals ? netVals[idx] : val;
+    const cy = yS(val);
+
+    chLine.setAttribute('x1', cx);
+    chLine.setAttribute('x2', cx);
+    chLine.setAttribute('opacity', '0.55');
+    chDot.setAttribute('cx', cx);
+    chDot.setAttribute('cy', cy);
+    chDot.setAttribute('opacity', '1');
+
+    const deltaPm = m.pm ? (netV - m.pm) : null;
+    tt.innerHTML = `
+      <strong>Trimestre ${REF.hist[idx].p}</strong>
+      <div class="tt-val">${val} ${m.unite}</div>
+      ${netVals ? `<div style="opacity:0.85;">Net ferme 14 : <strong>${netV} ${m.unite}</strong></div>` : ''}
+      ${deltaPm !== null ? `<div style="margin-top:2px;color:${deltaPm >= 0 ? '#6EE7B7' : '#FCA5A5'};">${deltaPm >= 0 ? '+' : ''}${fmtDec(deltaPm)} vs point mort</div>` : ''}
+    `;
+    const wRect = wrap.getBoundingClientRect();
+    tt.style.left = `${Math.max(85, Math.min(wRect.width - 85, e.clientX - wRect.left))}px`;
+    tt.style.top = `${Math.max(46, e.clientY - wRect.top - 10)}px`;
+    tt.classList.add('show');
+  });
+
+  hit.addEventListener('mouseleave', () => {
+    chLine.setAttribute('opacity', '0');
+    chDot.setAttribute('opacity', '0');
+    tt.classList.remove('show');
+  });
 }
 
-/* ---------- RADAR PALIERS & ALERTES ---------- */
-function renderRadar(calc) {
+/* ---------- ALERTES & PALIERS COOPÉRATIVES ---------- */
+function buildAlertsData(calc) {
   const azStats = percentile36m('azote', 560);
   const sjStats = percentile36m('soja', 462);
-  let alertsHtml = '';
+  const alerts = [];
   let tableHtml = '';
 
   if (calc.type === 'plaine') {
@@ -556,19 +679,21 @@ function renderRadar(calc) {
     const cible = atteints.length ? atteints[atteints.length - 1].cum : 0;
 
     if (cible > STATE.radarCouv) {
-      alertsHtml += `<div class="alert-box success"><span class="alert-icon">🔔</span><div><strong>ACTION SÉCURISATION RECOMMANDÉE :</strong> Le blé net ferme (${px} €/t) dépasse votre Palier ${atteints.length} (${fmtDec(atteints[atteints.length - 1].s)} €/t). Passer la couverture de <strong>${STATE.radarCouv} % à ${cible} % (+${cible - STATE.radarCouv} %)</strong> via contrat coopérative.</div></div>`;
+      alerts.push({ cls: 'success', ico: 'bell', title: 'Action sécurisation recommandée', body: `Le blé net ferme (${px} €/t) dépasse votre Palier ${atteints.length} (${fmtDec(atteints[atteints.length - 1].s)} €/t). Passer la couverture de <strong>${STATE.radarCouv} % à ${cible} % (+${cible - STATE.radarCouv} %)</strong> via contrat coopérative.` });
     } else if (px < pm) {
-      alertsHtml += `<div class="alert-box danger"><span class="alert-icon">⚠️</span><div><strong>PRIX SOUS LE POINT MORT (${px} €/t &lt; ${fmtDec(pm)} €/t) :</strong> Ne pas vendre à perte sur le spot ; votre couverture déjà prise (${STATE.radarCouv} %) protège votre trésorerie.</div></div>`;
+      alerts.push({ cls: 'danger', ico: 'alert', title: `Cours sous le point mort (${px} €/t < ${fmtDec(pm)} €/t)`, body: `Éviter toute vente à perte sur le spot ; votre couverture déjà prise (${STATE.radarCouv} %) protège votre trésorerie.` });
     } else {
-      alertsHtml += `<div class="alert-box info"><span class="alert-icon">✅</span><div><strong>PLAN MAÎTRISÉ :</strong> Couverture actuelle (${STATE.radarCouv} %) alignée avec le cours (${px} €/t). Marge unitaire actuelle : <strong>+${fmtDec(px - pm)} €/t</strong> au-dessus du point mort.</div></div>`;
+      alerts.push({ cls: 'info', ico: 'check', title: 'Plan de vente maîtrisé', body: `Couverture actuelle (${STATE.radarCouv} %) alignée avec le cours (${px} €/t). Marge unitaire actuelle : <strong>+${fmtDec(px - pm)} €/t</strong> au-dessus du point mort.` });
     }
-    alertsHtml += `<div class="alert-box warn"><span class="alert-icon">🔴</span><div><strong>Radar Engrais Azoté (${azStats.pct}e percentile 36m — 560 €/t, effet MACF 2026) :</strong> Fractionner les achats et capitaliser sur la baisse structurelle de -${Math.round(calc.nBaissePct)} % d'azote minéral.</div></div>`;
+    alerts.push({ cls: 'warn', ico: 'trend', title: `Radar Engrais Azoté — ${azStats.pct}e percentile (560 €/t · MACF 2026)`, body: `Fractionner les achats d'ammonitrate et capitaliser sur la réduction structurelle de -${Math.round(calc.nBaissePct)} % d'azote minéral.` });
 
     tableHtml = `<table><thead><tr><th>Tranche</th><th class="num">Seuil net ferme</th><th class="num">Cumul</th><th>Statut</th><th>Outil coopérative</th></tr></thead><tbody>`;
     paliers.forEach(p => {
       const done = STATE.radarCouv >= p.cum;
       const hit = px >= p.s;
-      const badge = done ? `<span class="pill green">✅ Couvert</span>` : (hit ? `<span class="pill orange">🔔 À sécuriser</span>` : `<span class="pill blue">⏳ En veille</span>`);
+      const badge = done ? `<span class="pill green"><span class="dot"></span>Couvert</span>`
+        : (hit ? `<span class="pill orange"><span class="dot"></span>À sécuriser</span>`
+          : `<span class="pill neutral"><span class="dot"></span>En veille</span>`);
       tableHtml += `<tr><td><strong>${p.tr}</strong></td><td class="num">${fmtDec(p.s)} €/t</td><td class="num">${p.cum} %</td><td>${badge}</td><td>${p.out}</td></tr>`;
     });
     tableHtml += `</tbody></table>`;
@@ -577,32 +702,35 @@ function renderRadar(calc) {
     const pmL = calc.pmApres;
     const diff = pxL - pmL;
     if (diff >= 20) {
-      alertsHtml += `<div class="alert-box success"><span class="alert-icon">✅</span><div><strong>MARGE LAIT SÉCURISÉE (+${fmtDec(diff)} €/1 000 L) :</strong> Provisionner 10 €/1 000 L en réserve sécheresse fourragère.</div></div>`;
+      alerts.push({ cls: 'success', ico: 'check', title: `Marge lait sécurisée (+${fmtDec(diff)} €/1 000 L)`, body: `Provisionner 10 €/1 000 L en réserve sécheresse fourragère pour lisser l'année suivante.` });
     } else if (diff >= -3) {
-      alertsHtml += `<div class="alert-box warn"><span class="alert-icon">⚖️</span><div><strong>ÉQUILIBRE MAINTENU EN CRISE 2026 (${diff >= 0 ? '+' : ''}${fmtDec(diff)} €/1 000 L) :</strong> Là où le conventionnel S0 perd -18 €/1 000 L (PM 470,1 €), TerraRisk maintient l'équilibre dès An 1–3.</div></div>`;
+      alerts.push({ cls: 'warn', ico: 'scale', title: `Équilibre maintenu en tension lait 2026 (${diff >= 0 ? '+' : ''}${fmtDec(diff)} €/kL)`, body: `Là où le conventionnel S0 perd -18 €/1 000 L (PM 470,1 €), TerraRisk maintient l'équilibre dès les Années 1–3.` });
     } else {
-      alertsHtml += `<div class="alert-box danger"><span class="alert-icon">⚠️</span><div><strong>ALERTE EFFET CISEAUX (${fmtDec(diff)} €/1 000 L sous point mort) :</strong> Activer les aides PSE/Filière et sécuriser un contrat lait indexé IPAMPA (Loi EGalim).</div></div>`;
+      alerts.push({ cls: 'danger', ico: 'alert', title: `Alerte effet ciseaux (${fmtDec(diff)} €/1 000 L sous point mort)`, body: `Activer les aides PSE/Filière et sécuriser un contrat lait pluriannuel indexé IPAMPA (Loi EGalim).` });
     }
-    alertsHtml += `<div class="alert-box warn"><span class="alert-icon">🔴</span><div><strong>Radar Tourteau Soja (${sjStats.pct}e percentile 36m — 462 €/t) &amp; Azote (${azStats.pct}e perc.) :</strong> Vos méteils/prairies (-${fmtDec(calc.sojaEviteT)} t de soja/an) agissent comme une couverture physique immédiate. Bloquer 50 % des concentrés résiduels uniquement sous 410 €/t (&lt;30e perc.).</div></div>`;
+    alerts.push({ cls: 'warn', ico: 'trend', title: `Tourteau Soja ${sjStats.pct}e percentile (462 €/t) & Azote ${azStats.pct}e perc.`, body: `Vos méteils/prairies (-${fmtDec(calc.sojaEviteT)} t de soja/an) agissent comme une couverture physique immédiate. Bloquer 50 % des concentrés résiduels sous 410 €/t.` });
 
     tableHtml = `<table><thead><tr><th>Levier Bocage</th><th>Indicateur Déc. 2026</th><th>Action recommandée TerraRisk</th></tr></thead><tbody>
-      <tr><td><strong>Lait livré (${Math.round(calc.volKL)} kL)</strong></td><td>${pxL} €/kL vs PM ${fmtDec(pmL)} €</td><td>Contrat pluriannuel EGalim indexé IPAMPA + Prime Scope 3</td></tr>
-      <tr><td><strong>Tourteau de soja</strong></td><td>462 €/t (${sjStats.pct}e perc. 🔴)</td><td>Substitué par autonomie protéique (-${fmtDec(calc.sojaEviteT)} t/an)</td></tr>
-      <tr><td><strong>Aléa sécheresse</strong></td><td>Risque fourrage estival</td><td>Réserve trésorerie / ligne bancaire verte 15 k€ + haies brise-vent (${calc.haiesKm} km)</td></tr>
+      <tr><td><strong>Lait livré (${Math.round(calc.volKL)} kL)</strong></td><td class="mono">${pxL} €/kL vs PM ${fmtDec(pmL)} €</td><td>Contrat pluriannuel EGalim indexé IPAMPA + Prime Scope 3</td></tr>
+      <tr><td><strong>Tourteau de soja</strong></td><td class="mono">462 €/t (${sjStats.pct}e perc.)</td><td>Substitué par autonomie protéique (-${fmtDec(calc.sojaEviteT)} t/an)</td></tr>
+      <tr><td><strong>Aléa sécheresse</strong></td><td>Risque fourrage estival</td><td>Ligne bancaire verte 15 k€ + valorisation ${calc.haiesKm} km de haies (SYMBIOSE)</td></tr>
     </tbody></table>`;
   }
+  return { alerts, tableHtml };
+}
 
-  document.getElementById('radar-alerts').innerHTML = alertsHtml;
-  document.getElementById('paliers-table-wrap').innerHTML = tableHtml;
+function renderAlertsMarkup(alerts) {
+  return alerts.map(a => `
+    <div class="callout ${a.cls}">
+      <div class="callout-ico">${SVG_ICO[a.ico] || SVG_ICO.shield}</div>
+      <div><strong>${a.title}</strong><br/>${a.body}</div>
+    </div>
+  `).join('');
 }
 
 /* ---------- STRESS-TESTS BANCAIRES ---------- */
 function renderStressTests(calc) {
-  // Références S0 & S2 sans TerraRisk pour comparaison directe
-  const s0Calc = calc.type === 'plaine'
-    ? calcPlaine({ sau: calc.sau, legPct: 0, redN: 0, redIft: 0, ecoSup: false, pse: false, filiere: false, lbc: false, pret: false }, STATE.phase)
-    : calcBocage({ sau: calc.sau, laitKL: Number(document.getElementById('b-lait').value), haiesKm: calc.haiesKm, redSoja: 0, redN: 0, ecoSup: false, bonusHaies: false, pse: false, filiere: false, lbc: false, pret: false }, STATE.phase);
-
+  const s0Calc = getS0Calc(calc);
   const liveChoc = {
     dPrix: STATE.stressPrix / 100,
     dRdt: STATE.stressRdt / 100,
@@ -618,55 +746,82 @@ function renderStressTests(calc) {
   let recoBanque = '';
   if (liveUser.dscr < 1.0) {
     const besoinLigne = Math.max(5000, Math.ceil((calc.annuites - liveUser.ebe) / 5000) * 5000);
-    recoBanque = ` <strong>Recommandation bancaire :</strong> prévoir une ligne de trésorerie verte / différé de <strong>${fmtEur(besoinLigne)}</strong> (vous économisez déjà <strong>${fmtSigned(gainEBE)} d'EBE</strong> face au conventionnel S0).`;
+    recoBanque = ` Recommandation bancaire transparente : calibrer une ligne de trésorerie verte de <strong>${fmtEur(besoinLigne)}</strong> (vous préservez déjà <strong>${fmtSigned(gainEBE)} d'EBE</strong> face au conventionnel S0).`;
   } else {
-    recoBanque = ` <strong>Annuités bancaires (${fmtEur(calc.annuites)}) 100 % couvertes</strong> (+${fmtEur(gainEBE)} d'EBE préservé vs conventionnel S0).`;
+    recoBanque = ` Annuités bancaires (${fmtEur(calc.annuites)}) <strong>100 % couvertes</strong> (+${fmtEur(gainEBE)} d'EBE préservé face au conventionnel S0).`;
   }
 
   document.getElementById('stress-live-banner').innerHTML = `
-    <div class="alert-box ${bCls}" style="margin:0;">
-      <span class="alert-icon">${liveUser.statut === 'green' ? '🟢' : liveUser.statut === 'orange' ? '🟠' : '🔴'}</span>
-      <div><strong>Simulation active : DSCR = ${fmtDec(liveUser.dscr, 2)}</strong> (EBE ${fmtEur(liveUser.ebe)} vs S0 ${fmtEur(liveS0.ebe)}).${recoBanque}</div>
+    <div class="callout ${bCls}" style="margin:0;">
+      <div class="callout-ico">${liveUser.statut === 'green' ? SVG_ICO.check : SVG_ICO.alert}</div>
+      <div><strong>Simulation active : DSCR = ${fmtDec(liveUser.dscr, 2)}×</strong> (EBE ${fmtEur(liveUser.ebe)} vs S0 ${fmtEur(liveS0.ebe)}).${recoBanque}</div>
     </div>`;
 
-  // Tableau comparatif des 4 chocs standards
   const chocs = getStandardChocs(calc.type);
-  let html = `<table><thead><tr><th>Scénario de choc</th><th class="num">S0 Conventionnel (non couvert)</th><th class="num">Votre Ferme TerraRisk (${STATE.radarCouv} % couv.)</th><th class="num">EBE préservé</th><th>Verdict bancaire</th></tr></thead><tbody>`;
+  let html = `<table><thead><tr><th>Scénario de coup dur</th><th class="num">S0 Conventionnel</th><th class="num">Votre Ferme TerraRisk (${STATE.radarCouv} % couv.)</th><th class="num">EBE préservé</th><th>Verdict bancaire</th></tr></thead><tbody>`;
+  let barsHtml = '';
+
   chocs.forEach(c => {
     const r0 = evalStress(s0Calc, 0, c);
     const rU = evalStress(calc, STATE.radarCouv, c);
     const diff = rU.ebe - r0.ebe;
     html += `<tr class="${c.id === STATE.chocPreset ? 'highlight' : ''}">
       <td><strong>${c.nom}</strong></td>
-      <td class="num">${fmtEur(r0.ebe)} · <span class="pill ${r0.statut}">DSCR ${fmtDec(r0.dscr, 2)}</span></td>
-      <td class="num"><strong>${fmtEur(rU.ebe)}</strong> · <span class="pill ${rU.statut}">DSCR ${fmtDec(rU.dscr, 2)}</span></td>
+      <td class="num">${fmtEur(r0.ebe)} · <span class="pill ${r0.statut}">${fmtDec(r0.dscr, 2)}×</span></td>
+      <td class="num"><strong>${fmtEur(rU.ebe)}</strong> · <span class="pill ${rU.statut}">${fmtDec(rU.dscr, 2)}×</span></td>
       <td class="num" style="color:var(--forest);font-weight:700;">${fmtSigned(diff)}</td>
-      <td><span class="pill ${rU.statut}">${rU.label}</span></td>
+      <td><span class="pill ${rU.statut}"><span class="dot"></span>${rU.label}</span></td>
     </tr>`;
+
+    if (c.id !== 'base') {
+      const pct = Math.max(4, Math.min(100, (rU.dscr / 2.2) * 100));
+      barsHtml += `
+        <div class="dscr-row">
+          <div class="dscr-row-top">
+            <strong>${c.short}</strong>
+            <span class="mono" style="font-size:0.78rem;">S0 ${fmtDec(r0.dscr, 2)}× → <span class="pill ${rU.statut}" style="padding:2px 7px;">${fmtDec(rU.dscr, 2)}×</span></span>
+          </div>
+          <div class="dscr-track">
+            <div class="dscr-fill ${rU.statut}" style="width:${pct.toFixed(1)}%;"></div>
+            <div class="dscr-marker" style="left:45.45%;" data-lbl="1,0×"></div>
+            <div class="dscr-marker" style="left:56.82%;" data-lbl="1,25×"></div>
+          </div>
+        </div>`;
+    }
   });
   html += `</tbody></table>`;
   document.getElementById('stress-table-wrap').innerHTML = html;
+  document.getElementById('ov-dscr-bars').innerHTML = barsHtml;
+
+  // Update top status pill
+  const allStresses = chocs.slice(1).map(c => evalStress(calc, STATE.radarCouv, c));
+  const minDscr = Math.min(...allStresses.map(s => s.dscr));
+  const topPill = document.getElementById('top-status-pill');
+  if (minDscr >= 1.0) {
+    topPill.className = 'pill green btn-hide-sm';
+    topPill.innerHTML = `<span class="dot"></span> 0 défaut sur 4 stress-tests (min ${fmtDec(minDscr, 2)}×)`;
+  } else {
+    topPill.className = 'pill orange btn-hide-sm';
+    topPill.innerHTML = `<span class="dot"></span> Choc extrême : ligne verte 15 k€ reco.`;
+  }
 }
 
-/* ---------- ONGLET 3 : PASSEPORT TRANSITION BANKABLE ---------- */
+/* ---------- PASSEPORT TRANSITION BANKABLE ---------- */
 function renderPassport(calc, score) {
-  const s0Calc = calc.type === 'plaine'
-    ? calcPlaine({ sau: calc.sau, legPct: 0, redN: 0, redIft: 0, ecoSup: false, pse: false, filiere: false, lbc: false, pret: false }, STATE.phase)
-    : calcBocage({ sau: calc.sau, laitKL: Number(document.getElementById('b-lait').value), haiesKm: calc.haiesKm, redSoja: 0, redN: 0, ecoSup: false, bonusHaies: false, pse: false, filiere: false, lbc: false, pret: false }, STATE.phase);
-
+  const s0Calc = getS0Calc(calc);
   const chocs = getStandardChocs(calc.type);
   const rowsStress = chocs.map(c => {
     const r0 = evalStress(s0Calc, 0, c);
     const rU = evalStress(calc, STATE.radarCouv, c);
-    return `<tr><td>${c.nom}</td><td class="num">${fmtEur(r0.ebe)} (DSCR ${fmtDec(r0.dscr, 2)})</td><td class="num"><strong>${fmtEur(rU.ebe)} (DSCR ${fmtDec(rU.dscr, 2)})</strong></td><td><span class="pill ${rU.statut}">${rU.label}</span></td></tr>`;
+    return `<tr><td>${c.nom}</td><td class="num">${fmtEur(r0.ebe)} (${fmtDec(r0.dscr, 2)}×)</td><td class="num"><strong>${fmtEur(rU.ebe)} (${fmtDec(rU.dscr, 2)}×)</strong></td><td><span class="pill ${rU.statut}">${rU.label}</span></td></tr>`;
   }).join('');
 
   const rowsAides = calc.aidesDetail.filter(a => Math.round(a.val) > 0)
-    .map(a => `<tr><td>${a.nom}</td><td class="num"><strong>${fmtEur(a.val)} / an</strong></td></tr>`).join('');
+    .map(a => `<tr><td><strong>${a.nom}</strong> <span class="pill neutral" style="margin-left:6px;">${a.tag}</span></td><td class="num"><strong>${fmtEur(a.val)} / an</strong></td></tr>`).join('');
 
   const farmLabel = calc.type === 'plaine'
     ? `Exploitation type Plaine de Caen / Falaise — ${calc.sau} ha Grandes Cultures`
-    : `Exploitation type Bocage Calvadosien — ${calc.sau} ha · ${Math.round(calc.volKL)} 000 L lait · ${calc.haiesKm} km de haies`;
+    : `Exploitation type Bocage Calvadosien — ${calc.sau} ha · ${Math.round(calc.volKL)} kL livrés (base ${document.getElementById('b-lait').value} kL) · ${calc.haiesKm} km de haies`;
 
   const verdictTxt = score.total >= 80
     ? 'DOSSIER TRÈS BANCABLE — Éligible Prêt Transition Vert à taux bonifié'
@@ -684,128 +839,220 @@ function renderPassport(calc, score) {
       </div>
     </div>
 
-    <div class="alert-box ${score.total >= 65 ? 'success' : 'warn'}">
-      <span class="alert-icon">🏦</span>
+    <div class="callout ${score.total >= 65 ? 'success' : 'warn'}">
+      <div class="callout-ico">${SVG_ICO.shield}</div>
       <div><strong>VERDICT SYNTHÉTIQUE : Score de Résilience TerraRisk ${score.total} / 100</strong> — ${verdictTxt}.<br/>
       <span style="font-size:0.78rem;">Détail du score : Marge &amp; Point Mort ${score.scoreMarge}/40 · Résistance Stress-Tests ${score.scoreStress}/35 · Impact Carbone/Agroécologie ${score.scoreImpact}/25.</span></div>
     </div>
 
     <div class="passport-section">
       <h4>1. Synthèse Financière &amp; Impact Environnemental Mesurable</h4>
-      <div class="kpi-grid tabular" style="margin-bottom:0;">
-        <div class="kpi-card red"><div class="kpi-label">Marge hors aides</div><div class="kpi-value ${calc.margeHors < 0 ? 'neg' : ''}">${fmtSigned(calc.margeHors)}</div><div class="kpi-sub">Effet brut transition</div></div>
-        <div class="kpi-card green"><div class="kpi-label">Aides arbitrées</div><div class="kpi-value pos">${fmtEur(calc.totalAides)}</div><div class="kpi-sub">Zéro double comptage</div></div>
-        <div class="kpi-card green"><div class="kpi-label">Marge TerraRisk</div><div class="kpi-value pos">${fmtSigned(calc.margeAvec)}</div><div class="kpi-sub">Hors DPB de base</div></div>
-        <div class="kpi-card gold"><div class="kpi-label">Point Mort abaissé</div><div class="kpi-value">${fmtDec(calc.pmApres)} ${calc.unitePM}</div><div class="kpi-sub">vs ${fmtDec(calc.pmRefS0)} en S0</div></div>
+      <div class="kpi-grid" style="margin-bottom:0;">
+        <div class="kpi-card is-red"><div class="kpi-top"><span class="kpi-label">Marge hors aides</span></div><div class="kpi-value ${calc.margeHors < 0 ? 'neg' : ''}">${fmtSigned(calc.margeHors)}</div><div class="kpi-foot">Effet brut transition</div></div>
+        <div class="kpi-card is-green"><div class="kpi-top"><span class="kpi-label">Aides arbitrées</span></div><div class="kpi-value pos">${fmtEur(calc.totalAides)}</div><div class="kpi-foot">Zéro double comptage</div></div>
+        <div class="kpi-card is-green"><div class="kpi-top"><span class="kpi-label">Marge TerraRisk</span></div><div class="kpi-value pos">${fmtSigned(calc.margeAvec)}</div><div class="kpi-foot">Hors DPB de base</div></div>
+        <div class="kpi-card is-gold"><div class="kpi-top"><span class="kpi-label">Point Mort abaissé</span></div><div class="kpi-value" style="font-size:1.25rem;">${fmtDec(calc.pmApres)} ${calc.unitePM}</div><div class="kpi-foot">vs ${fmtDec(calc.pmRefS0)} en S0</div></div>
       </div>
     </div>
 
     <div class="passport-section">
       <h4>2. Empilement des Revenus Environnementaux &amp; Arbitrages Réglementaires</h4>
       <div class="grid-2">
-        <table><thead><tr><th>Levier financé</th><th class="num">Montant annuel</th></tr></thead><tbody>${rowsAides}<tr class="highlight"><td>Total Revenus Environnementaux</td><td class="num">${fmtEur(calc.totalAides)} / an</td></tr></tbody></table>
-        <div style="font-size:0.83rem;color:var(--slate-700);">
+        <div class="table-wrap">
+          <table><thead><tr><th>Levier financé</th><th class="num">Montant annuel</th></tr></thead><tbody>${rowsAides}<tr class="highlight"><td>Total Revenus Environnementaux</td><td class="num">${fmtEur(calc.totalAides)} / an</td></tr></tbody></table>
+        </div>
+        <div style="font-size:0.83rem;color:var(--text-secondary);">
           <p style="margin-top:0;"><strong>Impact Carbone &amp; Intrants certifiable :</strong></p>
           <ul style="padding-left:18px;margin:6px 0;">
             <li><strong>${fmtDec(calc.co2Total)} tCO₂eq / an</strong> évitées ou stockées</li>
-            <li><strong>-${Math.round(calc.nBaissePct)} %</strong> d'engrais azoté minéral (protection MACF 2026)</li>
+            <li><strong>-${Math.round(calc.nBaissePct)} %</strong> d'engrais azoté minéral (bouclier MACF 2026)</li>
             ${calc.type === 'plaine' ? `<li><strong>-${Math.round(calc.iftBaissePct)} %</strong> d'IFT (protection qualité eau / captages)</li>` : `<li><strong>-${fmtDec(calc.sojaEviteT)} t/an</strong> de soja importé · <strong>${calc.haiesKm} km</strong> de haies gérées (SYMBIOSE)</li>`}
           </ul>
-          ${calc.arbitrages.length ? `<div class="alert-box info" style="margin:8px 0 0;padding:8px 10px;font-size:0.78rem;"><strong>Arbitrages appliqués :</strong><br/>${calc.arbitrages.join('<br/>')}</div>` : ''}
+          ${calc.arbitrages.length ? `<div class="callout info" style="margin:8px 0 0;padding:8px 10px;font-size:0.78rem;"><div class="callout-ico">${SVG_ICO.scale}</div><div><strong>Arbitrages appliqués :</strong><br/>${calc.arbitrages.join('<br/>')}</div></div>` : ''}
         </div>
       </div>
     </div>
 
     <div class="passport-section page-break">
       <h4>3. Stress-Tests Bancaires (Capacité de Remboursement — Annuités : ${fmtEur(calc.annuites)} / an)</h4>
-      <p style="font-size:0.8rem;color:var(--slate-500);margin:0 0 8px;">EBE disponible incluant les DPB de base (${fmtEur(calc.dpb)}). Couverture active dans la simulation : <strong>${STATE.radarCouv} %</strong>. Seuils : 🟢 DSCR ≥ 1,25 (Bancable) · 🟠 1,00–1,24 (Vigilance) · 🔴 &lt; 1,00 (Besoin ligne trésorerie).</p>
-      <table><thead><tr><th>Scénario de coup dur</th><th class="num">Référence S0 (non couvert)</th><th class="num">Trajectoire TerraRisk</th><th>Statut</th></tr></thead><tbody>${rowsStress}</tbody></table>
+      <p style="font-size:0.8rem;color:var(--text-muted);margin:0 0 10px;">EBE disponible incluant les DPB de base (${fmtEur(calc.dpb)}). Couverture active dans la simulation : <strong>${STATE.radarCouv} %</strong>. Seuils : DSCR ≥ 1,25× (Bancable) · 1,00–1,24× (Vigilance) · &lt; 1,00× (Ligne de trésorerie verte).</p>
+      <div class="table-wrap"><table><thead><tr><th>Scénario de coup dur</th><th class="num">Référence S0 (non couvert)</th><th class="num">Trajectoire TerraRisk</th><th>Statut</th></tr></thead><tbody>${rowsStress}</tbody></table></div>
     </div>
 
     <div class="passport-legal">
-      <strong>Sources &amp; Transparence :</strong> Arvalis (ImpactCoutProduction, Gestim+), Terres Inovia, Idele INOSYS &amp; CAP'2ER, ADEME Base Empreinte, Arrêtés PAC 2025, Agence de l'Eau Seine-Normandie, Euronext/FranceAgriMer.<br/>
-      <strong>Clause réglementaire (OAD analytique) :</strong> Document généré par TerraRisk à titre informatif et d'aide à la décision sur la base des paramètres déclarés par l'exploitant. TerraRisk ne fournit aucun conseil en investissement financier (MIFID II / CIF), n'exécute aucun ordre de marché, ne distribue aucun produit d'assurance/crédit (ORIAS) et ne se substitue pas à l'analyse crédit de l'établissement bancaire. Données 100 % propriété de l'exploitant (alignement RGPD &amp; Charte Data-Agri, export volontaire opt-in).
+      <strong>Sources &amp; Transparence :</strong> Arvalis (ImpactCoutProduction, Gestim+), Terres Inovia, Idele INOSYS &amp; CAP'2ER, ADEME Base Empreinte, Arrêtés PAC 2025, Agence de l'Eau Seine-Normandie, SYMBIOSE Normandie, Euronext/FranceAgriMer.<br/>
+      <strong>Clause réglementaire (OAD analytique) :</strong> Document généré par TerraRisk à titre informatif et d'aide à la décision sur la base des paramètres déclarés par l'exploitant. TerraRisk ne fournit aucun conseil en investissement financier (MIFID II / CIF), n'exécute aucun ordre de marché, ne distribue aucun produit d'assurance/crédit (ORIAS) et ne se substitue pas à l'analyse crédit de l'établissement bancaire. Données 100 % propriété de l'exploitant (RGPD &amp; Charte Data-Agri, partage volontaire opt-in).
     </div>
   `;
 }
 
-/* ---------- ORCHESTRATION & EVENTS ---------- */
+/* ---------- ORCHESTRATION PRINCIPALE ---------- */
 function recalcAll() {
+  paintAllSliders();
+
   const calc = STATE.farm === 'plaine'
     ? calcPlaine(readPlaineInputs(), STATE.phase)
     : calcBocage(readBocageInputs(), STATE.phase);
   STATE.lastCalc = calc;
 
-  // Mise à jour labels sliders
+  // Toggle card active/overridden classes
+  ['p-eco','p-pse','p-filiere','p-lbc','p-pret','b-eco','b-bonushaies','b-pse','b-filiere','b-lbc','b-pret'].forEach(id => {
+    const inp = document.getElementById(id);
+    const card = document.getElementById('lc-' + id);
+    if (inp && card) {
+      card.classList.toggle('is-on', inp.checked);
+      card.classList.remove('is-overridden');
+    }
+  });
+  if (calc.type === 'bocage' && calc.bonusOverridden) {
+    const bhCard = document.getElementById('lc-b-bonushaies');
+    if (bhCard) bhCard.classList.add('is-overridden');
+  }
+
+  const isNarrow = window.innerWidth < 560;
   if (STATE.farm === 'plaine') {
     document.getElementById('v-p-sau').textContent = `${calc.sau} ha`;
     document.getElementById('v-p-leg').textContent = `${fmtDec(document.getElementById('p-leg').value)} %`;
     document.getElementById('v-p-azote').textContent = `-${document.getElementById('p-azote').value} %`;
     document.getElementById('v-p-ift').textContent = `-${document.getElementById('p-ift').value} %`;
-    document.getElementById('farm-headline').textContent = `Exploitation Plaine de Caen / Falaise — ${calc.sau} ha Grandes Cultures`;
-    document.getElementById('tag-mode').textContent = 'Plaine 14';
+    document.getElementById('farm-headline').textContent = isNarrow
+      ? `Plaine · ${calc.sau} ha GC`
+      : `Plaine de Caen / Falaise · ${calc.sau} ha Grandes Cultures`;
+    document.getElementById('tag-mode').textContent = 'Calvados · Plaine';
   } else {
+    const baseLait = Number(document.getElementById('b-lait').value);
     document.getElementById('v-b-sau').textContent = `${calc.sau} ha`;
-    document.getElementById('v-b-lait').textContent = `${Number(document.getElementById('b-lait').value).toLocaleString('fr-FR')} 000 L`;
+    document.getElementById('v-b-lait').textContent = `${fmtInt(baseLait)}\u00A0000\u00A0L`;
     document.getElementById('v-b-haies').textContent = `${fmtDec(calc.haiesKm)} km`;
     document.getElementById('v-b-soja').textContent = `-${document.getElementById('b-soja').value} %`;
     document.getElementById('v-b-azote').textContent = `-${document.getElementById('b-azote').value} %`;
-    document.getElementById('farm-headline').textContent = `Exploitation Bocage Calvadosien — ${calc.sau} ha · ${Math.round(calc.volKL)} 000 L · ${calc.haiesKm} km haies`;
-    document.getElementById('tag-mode').textContent = 'Bocage 14';
+    document.getElementById('farm-headline').textContent = isNarrow
+      ? `Bocage · ${calc.sau} ha · ${Math.round(calc.volKL)} kL`
+      : `Bocage Calvados · ${calc.sau} ha · ${Math.round(calc.volKL)} kL livrés (base ${baseLait} kL) · ${calc.haiesKm} km haies`;
+    document.getElementById('tag-mode').textContent = 'Calvados · Bocage';
   }
+  document.getElementById('tag-horizon').textContent = STATE.phase === 'an1_3' ? 'Horizon An 1–3 (Transition)' : 'Horizon An 4+ (Stabilisé)';
 
-  document.getElementById('tag-horizon').textContent = STATE.phase === 'an1_3' ? 'An 1–3 (Trou de transition)' : 'An 4+ (Régime stabilisé)';
+  // Arbitrage badges & callouts
+  const arbBadge = document.getElementById('nav-arb-badge');
+  arbBadge.textContent = `${calc.arbitrages.length} arb.`;
+  arbBadge.style.display = calc.arbitrages.length ? 'inline-block' : 'none';
 
-  // Arbitrages banners
-  const arbBox = document.getElementById('arbitrage-banners');
-  arbBox.innerHTML = calc.arbitrages.map(txt => `<div class="alert-box info"><span class="alert-icon">⚖️</span><div><strong>Arbitrage réglementaire automatique :</strong> ${txt}</div></div>`).join('');
+  const arbMarkup = calc.arbitrages.map(txt => `
+    <div class="callout info">
+      <div class="callout-ico">${SVG_ICO.scale}</div>
+      <div><strong>Arbitrage réglementaire automatique :</strong> ${txt}</div>
+    </div>`).join('');
+  document.getElementById('arbitrage-banners').innerHTML = arbMarkup;
+  document.getElementById('ov-arbitrage-box').innerHTML = arbMarkup;
 
-  // KPIs
-  const mH = document.getElementById('kpi-marge-hors');
-  mH.textContent = fmtSigned(calc.margeHors);
-  mH.className = 'kpi-value ' + (calc.margeHors < 0 ? 'neg' : 'pos');
-  document.getElementById('card-marge-hors').className = 'kpi-card ' + (calc.margeHors < 0 ? 'red' : 'green');
-  document.getElementById('kpi-marge-hors-sub').textContent = calc.margeHors < 0
-    ? 'Trou de trésorerie sans aides'
-    : `${Math.round(calc.margeHors / calc.sau)} €/ha avant aides`;
-
-  document.getElementById('kpi-aides').textContent = fmtEur(calc.totalAides);
-  document.getElementById('kpi-aides-sub').textContent = calc.type === 'plaine'
-    ? `${Math.round(calc.totalAides / calc.sau)} €/ha (arbitré)`
-    : `${Math.round(calc.totalAides / calc.volKL)} €/1 000 L (arbitré)`;
-
-  document.getElementById('kpi-marge-avec').textContent = fmtSigned(calc.margeAvec);
-  document.getElementById('kpi-marge-avec').className = 'kpi-value ' + (calc.margeAvec >= 0 ? 'pos' : 'neg');
-  document.getElementById('kpi-marge-avec-sub').textContent = `${Math.round(calc.margeAvec / calc.sau)} €/ha · hors DPB`;
-
-  document.getElementById('kpi-pm-label').textContent = calc.type === 'plaine' ? 'Point mort Blé Tendre' : 'Point mort Lait';
-  document.getElementById('kpi-pm').textContent = `${fmtDec(calc.pmApres)} ${calc.unitePM}`;
+  // Sync KPIs across Overview & Simulator
+  const margeHorsSub = calc.margeHors < 0 ? 'Trou de trésorerie sans aides' : `${Math.round(calc.margeHors / calc.sau)} €/ha avant aides`;
+  const aidesSub = calc.type === 'plaine' ? `${Math.round(calc.totalAides / calc.sau)} €/ha (arbitré)` : `${Math.round(calc.totalAides / calc.volKL)} €/1 000 L (arbitré)`;
+  const margeAvecSub = `${Math.round(calc.margeAvec / calc.sau)} €/ha · hors DPB`;
+  const pmLabel = calc.type === 'plaine' ? 'Point mort Blé Tendre' : 'Point mort Lait';
   const deltaPM = calc.pmApres - calc.pmRefS0;
-  document.getElementById('kpi-pm-sub').textContent = `${deltaPM <= 0 ? '' : '+'}${fmtDec(deltaPM)} vs S0 (${fmtDec(calc.pmRefS0)})`;
+  const pmSub = `${deltaPM <= 0 ? '' : '+'}${fmtDec(deltaPM)} vs S0 (${fmtDec(calc.pmRefS0)})`;
+
+  [['ov-marge-hors','ov-card-hors','ov-marge-hors-sub','ov-aides','ov-aides-sub','ov-marge-avec','ov-marge-avec-sub','ov-pm-label','ov-pm','ov-pm-sub'],
+   ['kpi-marge-hors','card-marge-hors','kpi-marge-hors-sub','kpi-aides','kpi-aides-sub','kpi-marge-avec','kpi-marge-avec-sub','kpi-pm-label','kpi-pm','kpi-pm-sub']
+  ].forEach(([idMH, idCard, idMHs, idA, idAs, idMA, idMAs, idPML, idPM, idPMs]) => {
+    const elMH = document.getElementById(idMH);
+    elMH.textContent = fmtSigned(calc.margeHors);
+    elMH.className = 'kpi-value ' + (calc.margeHors < 0 ? 'neg' : 'pos');
+    document.getElementById(idCard).className = 'kpi-card ' + (calc.margeHors < 0 ? 'is-red' : 'is-green');
+    document.getElementById(idMHs).textContent = margeHorsSub;
+
+    document.getElementById(idA).textContent = fmtEur(calc.totalAides);
+    document.getElementById(idAs).textContent = aidesSub;
+
+    const elMA = document.getElementById(idMA);
+    elMA.textContent = fmtSigned(calc.margeAvec);
+    elMA.className = 'kpi-value ' + (calc.margeAvec >= 0 ? 'pos' : 'neg');
+    document.getElementById(idMAs).textContent = margeAvecSub;
+
+    document.getElementById(idPML).textContent = pmLabel;
+    document.getElementById(idPM).textContent = `${fmtDec(calc.pmApres)} ${calc.unitePM}`;
+    document.getElementById(idPMs).textContent = pmSub;
+  });
 
   // Impact strip
-  document.getElementById('imp-co2').textContent = `${fmtDec(calc.co2Total)} tCO₂eq / an`;
+  document.getElementById('ov-co2').textContent = `${fmtDec(calc.co2Total)} tCO₂eq / an`;
   if (calc.type === 'plaine') {
-    document.getElementById('imp-levier2').textContent = `-${Math.round(calc.nBaissePct)} % d'azote`;
-    document.getElementById('imp-levier2-lbl').textContent = 'Réduction engrais minéral (bouclier MACF 2026)';
-    document.getElementById('imp-levier3').textContent = `-${Math.round(calc.iftBaissePct)} % d'IFT`;
-    document.getElementById('imp-levier3-lbl').textContent = 'Réduction phytos & qualité eau captages AESN';
+    document.getElementById('ov-l2').textContent = `-${Math.round(calc.nBaissePct)} % d'azote minéral`;
+    document.getElementById('ov-l2-lbl').textContent = 'Bouclier structurel face à la MACF 2026';
+    document.getElementById('ov-l3').textContent = `-${Math.round(calc.iftBaissePct)} % d'IFT`;
+    document.getElementById('ov-l3-lbl').textContent = 'Protection captages eau AESN';
   } else {
-    document.getElementById('imp-levier2').textContent = `-${fmtDec(calc.sojaEviteT)} t soja / an`;
-    document.getElementById('imp-levier2-lbl').textContent = 'Autonomie protéique (méteils & prairies)';
-    document.getElementById('imp-levier3').textContent = `${calc.haiesKm} km de haies`;
-    document.getElementById('imp-levier3-lbl').textContent = `Valorisées (Label Haie / SYMBIOSE) · -${Math.round(calc.nBaissePct)} % azote`;
+    document.getElementById('ov-l2').textContent = `-${fmtDec(calc.sojaEviteT)} t soja / an`;
+    document.getElementById('ov-l2-lbl').textContent = 'Autonomie protéique (méteils & prairies)';
+    document.getElementById('ov-l3').textContent = `${calc.haiesKm} km de haies`;
+    document.getElementById('ov-l3-lbl').textContent = `Valorisées (SYMBIOSE) · -${Math.round(calc.nBaissePct)} % azote`;
   }
 
-  // Score live
-  const score = computeScore(calc, STATE.radarCouv);
-  document.getElementById('hdr-score').textContent = `${score.total} / 100`;
+  // Aides detail table in simulator
+  const rowsA = calc.aidesDetail.filter(a => Math.round(a.val) > 0)
+    .map(a => `<tr><td><strong>${a.nom}</strong></td><td><span class="pill neutral">${a.tag}</span></td><td class="num">${fmtEur(a.val)}</td><td class="num">${Math.round((a.val / Math.max(1, calc.totalAides)) * 100)} %</td></tr>`).join('');
+  document.getElementById('sim-aides-table').innerHTML = `
+    <table>
+      <thead><tr><th>Dispositif</th><th>Cadre</th><th class="num">Montant / an</th><th class="num">Part</th></tr></thead>
+      <tbody>${rowsA}<tr class="highlight"><td colspan="2">Total revenus environnementaux arbitrés</td><td class="num">${fmtEur(calc.totalAides)}</td><td class="num">100 %</td></tr></tbody>
+    </table>`;
 
-  renderWaterfall(calc);
+  // Score Ring in Sidebar
+  const score = computeScore(calc, STATE.radarCouv);
+  STATE.lastScore = score;
+  const circ = 163.36;
+  const arc = document.getElementById('score-ring-arc');
+  arc.setAttribute('stroke-dashoffset', (circ * (1 - score.total / 100)).toFixed(1));
+  arc.setAttribute('stroke', score.total >= 80 ? '#34D399' : (score.total >= 65 ? '#FBBF24' : '#F87171'));
+  document.getElementById('hdr-score').textContent = score.total;
+  document.getElementById('hdr-score-verdict').textContent = score.total >= 80 ? 'Très bancable' : (score.total >= 65 ? 'Bancable · Vigilance' : 'À sécuriser');
+  document.getElementById('ss-marge').textContent = `${score.scoreMarge}/40`;
+  document.getElementById('ss-stress').textContent = `${score.scoreStress}/35`;
+  document.getElementById('ss-impact').textContent = `${score.scoreImpact}/25`;
+
+  // Charts & Modules
+  renderWaterfallInto(calc, 'chart-waterfall-ov', 'tt-waterfall-ov');
+  renderWaterfallInto(calc, 'chart-waterfall', 'tt-waterfall');
   renderMarketChart(calc);
-  renderRadar(calc);
+
+  const { alerts, tableHtml } = buildAlertsData(calc);
+  const alertsHtml = renderAlertsMarkup(alerts);
+  document.getElementById('radar-alerts').innerHTML = alertsHtml;
+  document.getElementById('ov-alerts-mini').innerHTML = alertsHtml;
+  document.getElementById('paliers-table-wrap').innerHTML = tableHtml;
+
   renderStressTests(calc);
   renderPassport(calc, score);
+}
+
+/* ---------- NAVIGATION & CONTROLS ---------- */
+const VIEW_TITLES = {
+  overview: "Vue d'ensemble",
+  sim: "Simulateur de Marge & Arbitrage Aides",
+  radar: "Radar Marchés & Stress-Tests Bancaires",
+  passport: "Passeport « Transition Bankable »"
+};
+
+function switchView(v) {
+  STATE.view = v;
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  document.querySelectorAll('.view-panel').forEach(p => p.classList.toggle('active', p.id === 'view-' + v));
+  document.getElementById('top-view-title').textContent = VIEW_TITLES[v] || "TerraRisk";
+  toggleSidebar(false);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (STATE.lastCalc) recalcAll();
+}
+
+function toggleSidebar(open) {
+  document.getElementById('sidebar').classList.toggle('open', open);
+  document.getElementById('sidebar-overlay').classList.toggle('open', open);
+}
+
+function openAndPrintPassport() {
+  switchView('passport');
+  setTimeout(() => window.print(), 180);
 }
 
 function setFarmType(type) {
@@ -815,7 +1062,6 @@ function setFarmType(type) {
   document.getElementById('controls-plaine').style.display = type === 'plaine' ? 'block' : 'none';
   document.getElementById('controls-bocage').style.display = type === 'bocage' ? 'block' : 'none';
 
-  // Adapter sliders Radar
   const slPrix = document.getElementById('r-prix');
   if (type === 'plaine') {
     document.getElementById('lbl-r-couv').textContent = 'Part récolte déjà sécurisée';
@@ -888,13 +1134,6 @@ function onInputChange() {
   recalcAll();
 }
 
-function switchTab(t) {
-  STATE.tab = t;
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + t));
-  recalcAll();
-}
-
 function setMarketSeries(k) {
   STATE.marketSeries = k;
   ['ble', 'colza', 'azote', 'lait', 'soja'].forEach(x => {
@@ -931,6 +1170,7 @@ function selectChocPreset(id) {
   document.getElementById('v-st-prix').textContent = `${STATE.stressPrix} %`;
   document.getElementById('v-st-rdt').textContent = `${STATE.stressRdt} %`;
   document.getElementById('v-st-intr').textContent = `${STATE.stressIntr} %`;
+  paintAllSliders();
   if (STATE.lastCalc) renderStressTests(STATE.lastCalc);
 }
 
@@ -943,6 +1183,7 @@ function onStressSlider() {
   document.getElementById('v-st-prix').textContent = `${STATE.stressPrix} %`;
   document.getElementById('v-st-rdt').textContent = `${STATE.stressRdt} %`;
   document.getElementById('v-st-intr').textContent = `${STATE.stressIntr} %`;
+  paintAllSliders();
   if (STATE.lastCalc) renderStressTests(STATE.lastCalc);
 }
 
@@ -955,7 +1196,7 @@ function exportJSON() {
     horizon: STATE.phase,
     taux_couverture_pct: STATE.radarCouv,
     simulation: STATE.lastCalc,
-    score_resilience: computeScore(STATE.lastCalc, STATE.radarCouv)
+    score_resilience: STATE.lastScore
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -968,7 +1209,20 @@ function toggleModal(open) {
   document.getElementById('legal-modal').classList.toggle('open', open);
 }
 
-// Initialisation au chargement
+window.addEventListener('resize', () => {
+  if (STATE.lastCalc) recalcAll();
+});
+
 window.addEventListener('DOMContentLoaded', () => {
-  applyPreset('S2');
+  const params = new URLSearchParams(window.location.search);
+  const f = params.get('farm');
+  const v = params.get('view');
+  if (f === 'bocage') {
+    setFarmType('bocage');
+  } else {
+    applyPreset('S2');
+  }
+  if (v && VIEW_TITLES[v]) {
+    switchView(v);
+  }
 });
