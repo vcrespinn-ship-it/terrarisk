@@ -1,113 +1,162 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
   <title>Plaquette Agriculteur A4 — TerraRisk</title>
+  <link rel="icon" type="image/png" href="assets/logo_terrarisk_icone_officiel.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     @page { size: A4; margin: 0; }
     * { box-sizing: border-box; }
-    body { margin: 0; background: #E2E8F0; font-family: "Inter", "Segoe UI", sans-serif; color: #10253A; }
-    .toolbar { text-align: center; padding: 14px; background: #10253A; color: #FFF; }
-    .toolbar button { background: #1E824C; color: #FFF; border: none; padding: 9px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 0.9rem; }
+    body { margin: 0; background: #EAEBE7; font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #111815; -webkit-font-smoothing: antialiased; }
+    .bar {
+      background: #FFFFFF; border-bottom: 1px solid #E5E7E4; padding: 11px 20px;
+      display: flex; justify-content: center; align-items: center; gap: 14px; font-size: 0.85rem; color: #4B5550;
+    }
+    .bar a { color: #10492E; font-weight: 600; text-decoration: none; }
+    .bar button { background: #10492E; color: #FFF; border: none; padding: 8px 15px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.83rem; font-family: inherit; }
     .sheet {
       width: 210mm; min-height: 297mm; margin: 16px auto; background: #FFFFFF;
-      box-shadow: 0 12px 32px rgba(0,0,0,0.15); display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 12px 32px rgba(17, 24, 21, 0.1); display: flex; flex-direction: column; overflow: hidden;
     }
-    .top {
-      background: linear-gradient(135deg, #10253A 0%, #10492E 100%); color: #FFF;
-      padding: 18mm 16mm 14mm; display: flex; justify-content: space-between; align-items: center; gap: 12mm;
+    .head {
+      padding: 13mm 15mm 10mm; border-bottom: 1px solid #E5E7E4;
+      display: flex; justify-content: space-between; align-items: center; gap: 10mm;
     }
-    .top img { height: 22mm; background: #FFF; padding: 3mm 4mm; border-radius: 10px; }
-    .top h1 { margin: 0 0 4mm; font-size: 20pt; line-height: 1.15; }
-    .top p { margin: 0; font-size: 10.5pt; opacity: 0.92; }
-    .body { padding: 11mm 16mm; flex: 1; display: flex; flex-direction: column; gap: 7mm; }
-    .pain {
-      background: #FEF2F2; border-left: 4px solid #DC2626; padding: 4.5mm 6mm; border-radius: 6px; font-size: 9.8pt; color: #7F1D1D;
+    .kicker { font-size: 7.8pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: #10492E; margin-bottom: 2.5mm; }
+    .head h1 { margin: 0 0 2.5mm; font-size: 19pt; line-height: 1.12; letter-spacing: -0.03em; color: #111815; }
+    .head p { margin: 0; font-size: 9.6pt; color: #4B5550; }
+    .head img { height: 18mm; object-fit: contain; flex-shrink: 0; }
+
+    .photo-strip {
+      display: grid; grid-template-columns: 1fr 1fr; height: 32mm; flex-shrink: 0;
+      overflow: hidden; border-bottom: 1px solid #E5E7E4;
     }
-    h2 { margin: 0 0 3.5mm; font-size: 12.5pt; color: #10492E; text-transform: uppercase; letter-spacing: 0.03em; border-bottom: 2px solid #E2E8F0; padding-bottom: 1.5mm; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4.5mm; }
-    .box { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 4.5mm; }
-    .box h3 { margin: 0 0 2mm; font-size: 10.2pt; color: #10253A; }
-    .box p { margin: 0; font-size: 8.8pt; color: #334155; line-height: 1.4; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
-    .case { border: 1.5px solid #1E824C; border-radius: 10px; padding: 4.5mm 5.5mm; background: #F4FBF7; }
-    .case h3 { margin: 0 0 2.5mm; font-size: 10.5pt; color: #10492E; }
-    .case ul { margin: 0; padding-left: 4.5mm; font-size: 8.8pt; color: #1E293B; line-height: 1.45; }
+    .photo-strip img { width: 100%; height: 32mm; object-fit: cover; display: block; }
+    .photo-strip img:first-child { border-right: 1px solid #FFFFFF; }
+
+    .body { padding: 7.5mm 15mm 7mm; flex: 1; display: flex; flex-direction: column; gap: 5.5mm; }
+    .constat {
+      background: #F7F7F5; border: 1px solid #E5E7E4; box-shadow: inset 3px 0 0 #B45309;
+      padding: 3.6mm 5mm; border-radius: 6px; font-size: 8.8pt; color: #36413C; line-height: 1.46;
+      overflow: hidden;
+    }
+    .constat strong { color: #111815; }
+
+    h2 {
+      margin: 0 0 3mm; font-size: 9.2pt; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; color: #10492E; padding-bottom: 1.5mm; border-bottom: 1px solid #E5E7E4;
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
+    .box { border: 1px solid #E5E7E4; border-radius: 8px; padding: 4mm 4.5mm; background: #FFFFFF; }
+    .box .n { font-size: 7.5pt; font-weight: 700; color: #10492E; margin-bottom: 1.2mm; }
+    .box h3 { margin: 0 0 1.8mm; font-size: 9.8pt; color: #111815; letter-spacing: -0.015em; }
+    .box p { margin: 0; font-size: 8.3pt; color: #4B5550; line-height: 1.44; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4.5mm; }
+    .case { border: 1px solid #CFD4CE; border-top: 2.5px solid #10492E; border-radius: 8px; padding: 4.2mm 5mm; background: #FAFAF8; }
+    .case h3 { margin: 0 0 2.2mm; font-size: 10pt; color: #111815; }
+    .case ul { margin: 0; padding-left: 4mm; font-size: 8.4pt; color: #36413C; line-height: 1.48; }
+    .case li { margin-bottom: 1.2mm; }
+
     .offer {
-      background: #10253A; color: #FFF; border-radius: 10px; padding: 5.5mm 7mm;
-      display: flex; justify-content: space-between; align-items: center; gap: 6mm;
+      border: 1.5px solid #10492E; border-radius: 9px; padding: 4.5mm 6mm; background: #EDF6F1;
+      display: flex; justify-content: space-between; align-items: center; gap: 5mm;
     }
-    .offer .px { font-size: 20pt; font-weight: 800; color: #6EE7B7; white-space: nowrap; }
-    .offer p { margin: 1mm 0 0; font-size: 8.8pt; opacity: 0.9; }
-    .trust { display: flex; justify-content: space-between; gap: 4mm; font-size: 8.3pt; color: #334155; background: #F1F5F9; padding: 3.5mm 5mm; border-radius: 8px; }
+    .offer strong.t { display: block; font-size: 10.5pt; color: #111815; margin-bottom: 1mm; }
+    .offer p { margin: 0; font-size: 8.4pt; color: #36413C; line-height: 1.45; }
+    .offer-right { display: flex; align-items: center; gap: 4.5mm; flex-shrink: 0; }
+    .px { text-align: right; font-variant-numeric: tabular-nums; }
+    .px strong { display: block; font-size: 17pt; color: #10492E; line-height: 1; }
+    .px span { font-size: 7.8pt; color: #4B5550; }
+    .offer img { width: 18mm; height: 18mm; background: #FFFFFF; padding: 1mm; border-radius: 6px; border: 1px solid #CBE5D6; }
+
+    .trust {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm;
+      border-top: 1px solid #E5E7E4; padding-top: 3.5mm; font-size: 7.8pt; color: #4B5550;
+    }
+    .trust strong { display: block; color: #111815; margin-bottom: 0.5mm; }
+
     .foot {
-      background: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 4.5mm 16mm;
-      display: flex; justify-content: space-between; align-items: center; font-size: 7.8pt; color: #64748B;
+      background: #F7F7F5; border-top: 1px solid #E5E7E4; padding: 3.8mm 15mm;
+      display: flex; justify-content: space-between; font-size: 7.4pt; color: #76807B;
     }
     @media print {
-      body { background: #FFF; }
-      .toolbar { display: none; }
+      body { background: #FFFFFF; }
+      .bar { display: none; }
       .sheet { margin: 0; box-shadow: none; width: 210mm; height: 297mm; }
     }
   </style>
 </head>
 <body>
-  <div class="toolbar">
-    Plaquette Agriculteur (Format A4 — 1 page) · <button onclick="window.print()">🖨️ Exporter en PDF / Imprimer</button>
+  <div class="bar">
+    <a href="./">← Retour au site</a>
+    <span>Plaquette Agriculteur (Format A4 · 1 page)</span>
+    <button onclick="window.print()">Exporter en PDF / Imprimer</button>
   </div>
 
   <div class="sheet">
-    <div class="top">
+    <div class="head">
       <div>
-        <h1>Sécurisez vos marges.<br/>Passez la transition sans trou de trésorerie.</h1>
-        <p>Le copilote financier conçu pour les exploitations du <strong>Calvados</strong> — Plaine de Caen &amp; Bocage.</p>
+        <div class="kicker">Exploitations du Calvados · Plaine de Caen &amp; Bocage</div>
+        <h1>Sécurisez vos marges.<br/>Financez la transition dès l'an 1.</h1>
+        <p>Un seul outil pour relier coûts de production, marchés agricoles, aides environnementales et dossier bancaire.</p>
       </div>
       <img src="assets/logo_terrarisk_officiel.png" alt="TerraRisk" />
     </div>
 
+    <div class="photo-strip">
+      <img src="assets/plaine_caen_editorial.jpg" alt="Plaine de Caen" />
+      <img src="assets/bocage_normand_editorial.jpg" alt="Bocage normand" />
+    </div>
+
     <div class="body">
-      <div class="pain">
-        <strong>Le constat terrain :</strong> Engrais azotés sous tension (MACF 2026 à ~560 €/t), cours des céréales volatils, repli du lait face au soja importé… Changer ses pratiques fait peur à cause du <strong>trou de trésorerie des 3 premières années</strong>, alors que des dizaines de milliers d'euros d'aides et primes existent déjà.
+      <div class="constat">
+        <strong>Le constat terrain :</strong> engrais azotés sous tension (MACF 2026 à ~560 €/t), cours céréaliers volatils, effet ciseaux lait / soja… La transition bloque sur le <strong>trou de trésorerie des trois premières années</strong>, alors que 28 000 à 31 000 €/an d'aides et primes sont mobilisables sans double comptage.
       </div>
 
       <div>
-        <h2>Comment TerraRisk vous aide concrètement (0 jargon)</h2>
+        <h2>Comment TerraRisk fonctionne — sans jargon financier</h2>
         <div class="grid-3">
           <div class="box">
-            <h3>1. Votre vrai point mort</h3>
-            <p>Croisez vos coûts de production avec <strong>toutes</strong> vos aides éligibles (Éco-régime, légumineuses 122 €/ha, Bonus Haies 20 €/ha, PSE AESN, LBC, primes filières) avec arbitrage anti-double-comptage.</p>
+            <div class="n">01</div>
+            <h3>Votre point mort réel</h3>
+            <p>Croise vos coûts avec les aides éligibles (Éco-régime, légumineuses 122 €/ha, PSE AESN, LBC, primes filières) avec arbitrage anti-double-comptage.</p>
           </div>
           <div class="box">
-            <h3>2. Des alertes simples</h3>
-            <p>Dès que le prix net ferme dépasse votre seuil de rentabilité, TerraRisk vous propose un palier clair (ex. sécuriser 20 % avec votre coopérative) et repère les bonnes fenêtres d'achat d'intrants/aliments.</p>
+            <div class="n">02</div>
+            <h3>Des seuils coopératives</h3>
+            <p>Dès que le cours net ferme dépasse votre seuil de rentabilité, TerraRisk propose une tranche simple de 20 % sur contrat physique coopérative.</p>
           </div>
           <div class="box">
-            <h3>3. Dossier Banque en 1 clic</h3>
-            <p>Générez votre <strong>Passeport Transition Bankable</strong> (stress-tests climat/prix + bilan carbone) pour négocier sereinement un prêt vert ou une ligne de trésorerie avec votre banquier.</p>
+            <div class="n">03</div>
+            <h3>Dossier Banque en 1 clic</h3>
+            <p>Exporte un <strong>Passeport Transition Bankable</strong> (2 pages PDF avec 4 stress-tests DSCR et bilan CO₂) pour négocier sereinement un prêt vert.</p>
           </div>
         </div>
       </div>
 
       <div>
-        <h2>Exemples chiffrés dans le Calvados (dès les Années 1–3)</h2>
+        <h2>Cas modélisés dans le Calvados (dès les Années 1–3)</h2>
         <div class="grid-2">
           <div class="case">
-            <h3>🌾 Ferme type Plaine de Caen (160 ha)</h3>
+            <h3>Plaine de Caen (160 ha · Grandes cultures)</h3>
             <ul>
-              <li>Trou de transition brut évité : <strong>-8 300 € → +22 400 €</strong> net/an dès An 1–3 (+37 700 € en An 4+).</li>
-              <li><strong>30 700 €/an</strong> d'aides &amp; primes arbitrées (192 €/ha).</li>
-              <li>Point mort blé abaissé de <strong>195,7 €/t à 180,8 €/t</strong> (puis 169,5 €/t).</li>
-              <li><strong>0 défaut de trésorerie</strong> même sur une double crise prix/climat.</li>
-              <li><strong>-38 % d'azote minéral</strong> · <strong>162 tCO₂eq/an</strong> évitées/stockées.</li>
+              <li>Trou brut comblé : <strong>-8 014 € → +22 703 €</strong> net/an en An 1–3 (+38 077 € en An 4+).</li>
+              <li><strong>30 717 €/an</strong> d'aides &amp; primes arbitrées (Scope 3 séparé du LBC sols).</li>
+              <li>Point mort blé abaissé de <strong>195,7 € à 180,7 €/t</strong> (puis 169,4 €/t).</li>
+              <li><strong>0 défaut bancaire</strong> en double crise (DSCR 1,08×) · <strong>-38 % azote</strong> · <strong>161,7 tCO₂eq/an</strong>.</li>
             </ul>
           </div>
           <div class="case">
-            <h3>🐄 Ferme type Bocage Virois (110 ha · 80 VL)</h3>
+            <h3>Bocage Virois (110 ha · 80 VL · 8 km haies)</h3>
             <ul>
-              <li>Trou de transition brut évité : <strong>-13 200 € → +15 200 €</strong> net/an dès An 1–3 (+34 000 € en An 4+).</li>
-              <li><strong>28 500 €/an</strong> mobilisés (arbitrage auto PSE Bocage AESN + Prime Lait + LBC 8 km de haies SYMBIOSE).</li>
-              <li>Point mort lait abaissé de <strong>470 € à 452 €/1 000 L</strong> (puis 425 €).</li>
-              <li><strong>-29 t/an de soja importé</strong> · <strong>167 tCO₂eq/an</strong> · choc intrants au vert.</li>
+              <li>Trou brut comblé : <strong>-13 240 € → +15 234 €</strong> net/an en An 1–3 (+34 050 € en An 4+).</li>
+              <li><strong>28 474 €/an</strong> mobilisés (PSE Bocage 70 €/ha retenu + LBC Haies SYMBIOSE séparé).</li>
+              <li>Point mort lait abaissé de <strong>470,1 € à 452,1 €/1 000 L</strong> (puis 425,4 €).</li>
+              <li>Choc intrants au vert (<strong>DSCR 1,38×</strong>) · <strong>-29 t soja/an</strong> · <strong>167,4 tCO₂eq/an</strong>.</li>
             </ul>
           </div>
         </div>
@@ -115,28 +164,27 @@
 
       <div class="offer">
         <div>
-          <strong style="font-size:11.2pt;">Offre Pro Exploitation — Sans engagement caché</strong>
-          <p>Rentabilisé dès <strong>+4 €/ha</strong> en Plaine ou <strong>+0,92 €/1 000 L</strong> en Bocage.<br/>
-          <strong>Programme Pilote Calvados 2027 : accès bêta 100 % gratuit</strong> pour les 25 premières exploitations.<br/>
-          <span style="color:#6EE7B7;font-weight:700;">Scannez le QR code pour tester votre ferme en 2 min →</span></p>
+          <strong class="t">Offre Pro Exploitation — Amortie dès +4 €/ha ou +0,92 €/1 000 L</strong>
+          <p><strong>Pilote Calvados 2027 : accès gratuit 6 mois</strong> pour les 25 premières exploitations.<br/>Scannez le QR code ci-contre pour simuler votre ferme en direct, sans compte.</p>
         </div>
-        <div style="display:flex;align-items:center;gap:4.5mm;">
-          <div class="px" style="text-align:right;">59 € <span style="font-size:8.5pt;font-weight:600;color:#FFF;">HT/mois</span><div style="font-size:8pt;color:#FDE68A;font-weight:600;">(649 € HT/an)</div></div>
-          <img src="assets/qr_terrarisk_mvp.png" alt="QR Code MVP TerraRisk" style="width:19mm;height:19mm;background:#FFF;padding:1mm;border-radius:6px;flex-shrink:0;" />
+        <div class="offer-right">
+          <div class="px"><strong>59 €</strong><span>HT/mois · 649 €/an</span></div>
+          <img src="assets/qr_terrarisk_mvp.png" alt="QR Code Simulateur TerraRisk" />
         </div>
       </div>
 
       <div class="trust">
-        <span>🛡️ <strong>Données 100 % à vous</strong> (Aligné RGPD &amp; Charte Data-Agri FNSEA/JA)</span>
-        <span>🔒 <strong>Partage banque 100 % volontaire</strong> (export PDF)</span>
-        <span>🇫🇷 <strong>Serveurs UE</strong> · OAD indépendant</span>
+        <div><strong>Propriété des données</strong>Aligné RGPD &amp; Charte Data-Agri (FNSEA/JA).</div>
+        <div><strong>Partage 100 % volontaire</strong>Export PDF opt-in vers votre banque.</div>
+        <div><strong>OAD indépendant</strong>Hors champ AMF / MIFID II / ORIAS.</div>
       </div>
     </div>
 
     <div class="foot">
-      <span><strong>TerraRisk AgriFinTech</strong> · Projet porté à l'ESA d'Angers · Pilote Calvados (14)</span>
-      <span>Démo en ligne : <strong>vcrespinn-ship-it.github.io/terrarisk/mvp/</strong> · OAD analytique (hors AMF / ORIAS)</span>
+      <span><strong>TerraRisk</strong> · Projet porté à l'ESA d'Angers · Pilote Calvados (14)</span>
+      <span>Démo : <strong>vcrespinn-ship-it.github.io/terrarisk/mvp/</strong></span>
     </div>
   </div>
 </body>
 </html>
+
