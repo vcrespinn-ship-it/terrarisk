@@ -990,18 +990,18 @@
     // Comparison table
     const CMP = {
       an13: [
-        ['Marge avant aides (hors DPB)', '-8\u00A0014 €', '-8\u00A0014 €', '-13\u00A0240 €', '-13\u00A0240 €'],
+        ['Marge avant aides (hors DPB)', '+7\u00A0358 €', '-8\u00A0014 €', '-1\u00A0625 €', '-13\u00A0240 €'],
         ['Aides environnementales arbitrées', '7\u00A0360 €', '30\u00A0717 €', '5\u00A0060 €', '28\u00A0474 €'],
-        ['Marge nette de transition', '0 €', '+22\u00A0703 €', '0 €', '+15\u00A0234 €'],
+        ['Marge nette annuelle (hors DPB)', '+14\u00A0718 €', '+22\u00A0703 €', '+3\u00A0435 €', '+15\u00A0234 €'],
         ['Point mort réel', '195,7 €/t', '180,7 €/t', '470,1 €/kL', '452,1 €/kL'],
         ['Choc Intrants (DSCR)', '1,56×', '2,00×', '0,62× (Défaut)', '1,38×'],
         ['Double Crise (DSCR)', '0,07× (Défaut)', '1,08× (0 défaut)', '0,00× (Déficit)', '0,40× (+33 k€ EBE)'],
         ['Carbone évité / stocké', '0 tCO₂eq', '161,7 tCO₂eq/an', '0 tCO₂eq', '167,4 tCO₂eq/an']
       ],
       an4: [
-        ['Marge avant aides (hors DPB)', '0 €', '+6\u00A0885 €', '0 €', '+5\u00A0261 €'],
+        ['Marge avant aides (hors DPB)', '+7\u00A0358 €', '+6\u00A0885 €', '-1\u00A0625 €', '+5\u00A0261 €'],
         ['Aides environnementales arbitrées', '7\u00A0360 €', '31\u00A0192 €', '5\u00A0060 €', '28\u00A0789 €'],
-        ['Marge nette stabilisée', '0 €', '+38\u00A0077 €', '0 €', '+34\u00A0050 €'],
+        ['Marge nette stabilisée (hors DPB)', '+14\u00A0718 €', '+38\u00A0077 €', '+3\u00A0435 €', '+34\u00A0050 €'],
         ['Point mort réel', '195,7 €/t', '169,4 €/t', '470,1 €/kL', '425,4 €/kL'],
         ['Choc Intrants (DSCR)', '1,56×', '2,36×', '0,62× (Défaut)', '1,83×'],
         ['Double Crise (DSCR)', '0,07× (Défaut)', '1,38×', '0,00× (Déficit)', '0,81× (+51 k€ EBE)'],
@@ -1012,12 +1012,13 @@
     function renderCmp(ph) {
       document.getElementById('cmp-an13').classList.toggle('active', ph === 'an13');
       document.getElementById('cmp-an4').classList.toggle('active', ph === 'an4');
+      const isBad = (s) => s.includes('Défaut') || s.includes('Déficit');
       document.getElementById('cmp-tbody').innerHTML = CMP[ph].map(r => `
         <tr>
           <td><strong>${r[0]}</strong></td>
-          <td class="r ${r[1].includes('Défaut') ? 'neg' : ''}">${r[1]}</td>
+          <td class="r ${isBad(r[1]) ? 'neg' : ''}">${r[1]}</td>
           <td class="r hl">${r[2]}</td>
-          <td class="r ${r[3].includes('Défaut') ? 'neg' : ''}">${r[3]}</td>
+          <td class="r ${isBad(r[3]) ? 'neg' : ''}">${r[3]}</td>
           <td class="r hl">${r[4]}</td>
         </tr>
       `).join('');

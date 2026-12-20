@@ -481,6 +481,7 @@ a { color: inherit; text-decoration: none; }
 .grid-sim { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.grid-main > *, .grid-sim > *, .grid-2 > *, .grid-3 > *, .card { min-width: 0; }
 
 /* ==================== LIVE CROP ROTATION / LAND-USE BAR ==================== */
 .rot-bar {
@@ -521,6 +522,64 @@ a { color: inherit; text-decoration: none; }
 .notice.warn { border-left-color: var(--amber); background: var(--amber-soft); border-color: var(--amber-line); border-left-width: 3px; }
 .notice.danger { border-left-color: var(--red); background: var(--red-soft); border-color: var(--red-line); border-left-width: 3px; }
 .notice.ok { border-left-color: var(--forest); background: var(--forest-soft); border-color: var(--forest-line); border-left-width: 3px; }
+
+.sim-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.btn-chip {
+  padding: 5px 9px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-strong);
+  background: #FFFFFF;
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-chip:hover { background: var(--subtle); border-color: var(--forest); color: var(--forest); }
+.btn-chip.muted { color: var(--ink-3); margin-left: auto; border-color: var(--border); }
+.btn-chip.muted:hover { color: var(--ink); border-color: var(--border-strong); }
+
+.fin-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.fin-box {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--subtle);
+}
+.fin-box span {
+  display: block;
+  font-size: 0.69rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+}
+.fin-box strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.fin-box strong.pos { color: var(--forest); }
+.fin-box strong.warn { color: var(--amber); }
+.fin-box small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.71rem;
+  color: var(--ink-3);
+}
 
 /* ==================== FORM INPUTS, SLIDERS & TOGGLES ==================== */
 .field-row {
@@ -666,12 +725,12 @@ input[type="range"]::-moz-range-thumb {
 
 .legend-bar {
   display: flex;
-  gap: 16px;
+  gap: 8px 14px;
   flex-wrap: wrap;
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   color: var(--ink-2);
 }
 .lg-i { display: inline-flex; align-items: center; gap: 6px; }
@@ -877,7 +936,7 @@ th.r, td.r { text-align: right; font-variant-numeric: tabular-nums; white-space:
   .tb-controls .seg, .tb-controls .hide-sm { display: none; }
   .mobile-bar { display: flex; }
   .content { padding: 16px 14px 40px; }
-  .grid-3 { grid-template-columns: 1fr; }
+  .grid-3, .fin-strip { grid-template-columns: 1fr; }
   .pp-sheet { padding: 20px 18px; }
   .pp-head { flex-direction: column; }
   .pp-title { text-align: left; }
@@ -892,6 +951,7 @@ th.r, td.r { text-align: right; font-variant-numeric: tabular-nums; white-space:
   .card-hd { flex-wrap: wrap; }
   .meta-row { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 14px; }
   .meta-items { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: 0.78rem; }
+  .meta-items > span:first-child { grid-column: 1 / -1; }
   .status-txt { padding-top: 8px; border-top: 1px solid var(--border); }
   .wf-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .wf-scroll svg { min-width: 480px; }
@@ -912,4 +972,5 @@ th.r, td.r { text-align: right; font-variant-numeric: tabular-nums; white-space:
   .kpi-cell { border-bottom: none !important; border-right: 1px solid #E5E7E4 !important; }
   .kpi-cell:last-child { border-right: none !important; }
   .grid-2 { grid-template-columns: 1fr 1fr !important; gap: 14px !important; }
+  .fin-strip { grid-template-columns: repeat(3, 1fr) !important; gap: 8px !important; }
 }

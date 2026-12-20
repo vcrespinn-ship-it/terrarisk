@@ -193,6 +193,18 @@
 
               <div class="card">
                 <div class="card-hd">
+                  <h3>Trajectoire trésorerie 5 ans (cumul net)</h3>
+                  <span class="hd-meta num" id="traj-delta">--</span>
+                </div>
+                <div class="chart-wrap" id="traj-wrap">
+                  <div id="traj-svg"></div>
+                  <div class="tt" id="tt-traj"></div>
+                </div>
+                <div class="legend-bar" id="traj-legend"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-hd">
                   <h3 id="rot-title">Assolement simulé</h3>
                   <span class="hd-meta" id="rot-meta">--</span>
                 </div>
@@ -229,6 +241,14 @@
                 <h3>Paramètres exploitation</h3>
                 <span class="hd-meta" id="sim-zone-tag">Plaine 14</span>
               </div>
+
+              <div class="sim-tools">
+                <input type="file" id="file-import" accept=".csv,.json" hidden />
+                <button type="button" class="btn-chip" id="btn-import" title="Importer un export TelePAC (.csv) ou une sauvegarde TerraRisk (.json)">Importer CSV / JSON</button>
+                <button type="button" class="btn-chip" id="btn-telepac-demo" title="Charger un exemple réel d'assolement TelePAC Calvados">Démo TelePAC</button>
+                <button type="button" class="btn-chip muted" id="btn-reset" title="Revenir aux paramètres pilotes Calvados">Réinitialiser</button>
+              </div>
+              <div id="import-feedback"></div>
 
               <div class="field-row">
                 <div class="field">
@@ -437,6 +457,7 @@
             </div>
 
             <div id="stress-banner"></div>
+            <div class="fin-strip" id="fin-strip"></div>
             <div class="tbl-wrap" id="stress-tbl"></div>
           </div>
         </section>

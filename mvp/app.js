@@ -404,10 +404,156 @@ function computeScore(calc, tauxCouvPct) {
   return { total, scoreMarge, scoreStress, scoreImpact, defaults, tier, verdictShort };
 }
 
-function getS0Calc(calc) {
+function getS0Calc(calc, phaseOverride) {
+  const ph = phaseOverride || STATE.phase;
   return calc.type === 'plaine'
-    ? calcPlaine({ sau: calc.sau, legPct: 0, redN: 0, redIft: 0, ecoSup: false, pse: false, filiere: false, lbc: false, pret: false }, STATE.phase, calc.annuites)
-    : calcBocage({ sau: calc.sau, laitKL: calc.baseLaitKL, haiesKm: calc.haiesKm, redSoja: 0, redN: 0, ecoSup: false, bonusHaies: false, pse: false, filiere: false, lbc: false, pret: false }, STATE.phase, calc.annuites);
+    ? calcPlaine({ sau: calc.sau, legPct: 0, redN: 0, redIft: 0, ecoSup: false, pse: false, filiere: false, lbc: false, pret: false }, ph, calc.annuites)
+    : calcBocage({ sau: calc.sau, laitKL: calc.baseLaitKL, haiesKm: calc.haiesKm, redSoja: 0, redN: 0, ecoSup: false, bonusHaies: false, pse: false, filiere: false, lbc: false, pret: false }, ph, calc.annuites);
+}
+
+function compute5YearTrajectory(calc) {
+  const ann = STATE.customAnnuites ? calc.annuites : null;
+  const c13 = calc.type === 'plaine'
+    ? calcPlaine(readPlaineInputs(), 'an1_3', ann)
+    : calcBocage(readBocageInputs(), 'an1_3', ann);
+  const c4p = calc.type === 'plaine'
+    ? calcPlaine(readPlaineInputs(), 'an4_plus', ann)
+    : calcBocage(readBocageInputs(), 'an4_plus', ann);
+  const s0 = getS0Calc(c13, 'an1_3');
+
+  const years = [];
+  let cumTr = 0, cumS0 = 0, cumRaw = 0;
+  for (let y = 1; y <= 5; y++) {
+    const src = y <= 3 ? c13 : c4p;
+    cumTr += src.margeAvec;
+    cumS0 += s0.margeAvec;
+    cumRaw += src.margeHors;
+    years.push({
+      y, label: `An ${y}`,
+      anTr: src.margeAvec, anS0: s0.margeAvec, anRaw: src.margeHors,
+      cumTr, cumS0, cumRaw
+    });
+  }
+  return { years, gain5y: cumTr - cumS0, trouAn3: years[2].cumRaw, bonif5y: (c13.aidesDetail.find(a => a.nom === 'Prêt Vert')?.val || 0) * 5 };
+}
+
+function computeGreenFinancing(calc, s0) {
+  const chocs = getChocs(calc.type);
+  const res = chocs.slice(1).map(c => ({ c, u: evalStress(calc, STATE.radarCouv, c), z: evalStress(s0, 0, c) }));
+  const singleShocks = res.slice(0, 3);
+  const worstSingle = singleShocks.reduce((m, x) => x.u.ebe < m.u.ebe ? x : m, singleShocks[0]);
+  const worstAll = res.reduce((m, x) => x.u.ebe < m.u.ebe ? x : m, res[0]);
+  const defaults = res.filter(x => x.u.dscr < 1.0).length;
+  const gapSingle = Math.max(0, calc.annuites - worstSingle.u.ebe);
+  const gapMax = Math.max(0, calc.annuites - worstAll.u.ebe);
+  const ligneVerte = defaults === 0 ? 0 : Math.max(5000, Math.round((gapSingle > 0 ? gapSingle : gapMax) / 5000) * 5000);
+  const bonifAn = calc.aidesDetail.find(a => a.nom === 'Prêt Vert')?.val || 0;
+  return { defaults, ligneVerte, bonif5y: Math.round(bonifAn * 5), minDscr: Math.min(...res.map(x => x.u.dscr)), worstAll };
+}
+
+/* ---------- TRAJECTOIRE 5 ANS SVG ---------- */
+function render5YearChart(calc) {
+  const box = document.getElementById('traj-svg');
+  const tt = document.getElementById('tt-traj');
+  const wrap = document.getElementById('traj-wrap');
+  if (!box) return;
+
+  const tr = compute5YearTrajectory(calc);
+  const ys = tr.years;
+  const deltaEl = document.getElementById('traj-delta');
+  if (deltaEl) {
+    deltaEl.textContent = `${fmtSigned(tr.gain5y)} vs S0 sur 5 ans`;
+    deltaEl.style.color = tr.gain5y >= 0 ? 'var(--forest)' : 'var(--red)';
+    deltaEl.style.fontWeight = '600';
+  }
+
+  const allVals = [0, ...ys.flatMap(d => [d.cumTr, d.cumS0, d.cumRaw])];
+  const rawMax = Math.max(...allVals, 40000);
+  const rawMin = Math.min(...allVals, -15000);
+  const span = rawMax - rawMin;
+  const stepV = span > 150000 ? 50000 : (span > 70000 ? 25000 : 15000);
+  const maxV = Math.ceil((rawMax * 1.12) / stepV) * stepV;
+  const minV = Math.floor((rawMin * 1.14) / stepV) * stepV;
+
+  const W = 680, H = 212, padL = 48, padR = 20, padT = 18, padB = 30;
+  const pW = W - padL - padR, pH = H - padT - padB;
+  const xS = i => padL + (i / 5) * pW;
+  const yS = v => padT + ((maxV - v) / (maxV - minV)) * pH;
+
+  const ptsTr = [{ x: 0, v: 0 }, ...ys.map((d, i) => ({ x: i + 1, v: d.cumTr }))];
+  const ptsS0 = [{ x: 0, v: 0 }, ...ys.map((d, i) => ({ x: i + 1, v: d.cumS0 }))];
+  const ptsRaw = [{ x: 0, v: 0 }, ...ys.map((d, i) => ({ x: i + 1, v: d.cumRaw }))];
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  for (let tv = minV; tv <= maxV; tv += stepV) {
+    const ty = yS(tv);
+    const z = tv === 0;
+    svg += `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="${z ? '#94A39B' : '#EAECE9'}" stroke-width="${z ? '1.2' : '1'}"/>`;
+    svg += `<text x="${padL - 8}" y="${(ty + 3.5).toFixed(1)}" text-anchor="end" font-size="10" font-family="Inter, sans-serif" font-weight="${z ? '600' : '500'}" fill="${z ? '#111815' : '#76807B'}">${tv === 0 ? '0' : Math.round(tv / 1000) + 'k'}</text>`;
+  }
+
+  // Highlight An 1-3 transition zone subtly
+  svg += `<rect x="${xS(0).toFixed(1)}" y="${padT}" width="${(xS(3) - xS(0)).toFixed(1)}" height="${pH}" fill="#F7F7F5" opacity="0.65"/>`;
+  svg += `<text x="${((xS(0) + xS(3)) / 2).toFixed(1)}" y="${padT + 12}" text-anchor="middle" font-size="9" font-weight="600" font-family="Inter, sans-serif" fill="#76807B">TRANSITION (AN 1–3)</text>`;
+  svg += `<text x="${((xS(3) + xS(5)) / 2).toFixed(1)}" y="${padT + 12}" text-anchor="middle" font-size="9" font-weight="600" font-family="Inter, sans-serif" fill="#10492E">STABILISÉ (AN 4–5)</text>`;
+
+  const pathOf = arr => 'M' + arr.map(p => `${xS(p.x).toFixed(1)},${yS(p.v).toFixed(1)}`).join(' L');
+  // Subtle green area under TerraRisk
+  svg += `<path d="${pathOf(ptsTr)} L${xS(5).toFixed(1)},${yS(0).toFixed(1)} L${xS(0).toFixed(1)},${yS(0).toFixed(1)} Z" fill="#10492E" opacity="0.06"/>`;
+  svg += `<path d="${pathOf(ptsRaw)}" fill="none" stroke="#B91C1C" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.8"/>`;
+  svg += `<path d="${pathOf(ptsS0)}" fill="none" stroke="#76807B" stroke-width="1.8" stroke-dasharray="5 4"/>`;
+  svg += `<path d="${pathOf(ptsTr)}" fill="none" stroke="#10492E" stroke-width="2.4" stroke-linejoin="round"/>`;
+
+  ptsTr.slice(1).forEach(p => {
+    svg += `<circle cx="${xS(p.x).toFixed(1)}" cy="${yS(p.v).toFixed(1)}" r="3.6" fill="#FFFFFF" stroke="#10492E" stroke-width="2"/>`;
+  });
+
+  // End value labels (collision-safe)
+  const lastTr = ys[4].cumTr, lastS0 = ys[4].cumS0;
+  const yTr = yS(lastTr), yS0 = yS(lastS0);
+  svg += `<text x="${(xS(5) - 4).toFixed(1)}" y="${(yTr - 8).toFixed(1)}" text-anchor="end" font-size="10" font-weight="700" font-family="Inter, sans-serif" fill="#10492E">${lastTr >= 0 ? '+' : ''}${Math.round(lastTr / 1000)}k €</text>`;
+  if (Math.abs(lastTr - lastS0) >= 500) {
+    const yS0Lbl = Math.abs(yTr - yS0) < 18 ? yS0 + 14 : yS0 - 7;
+    svg += `<text x="${(xS(5) - 4).toFixed(1)}" y="${yS0Lbl.toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="600" font-family="Inter, sans-serif" fill="#76807B">${lastS0 >= 0 ? '+' : ''}${Math.round(lastS0 / 1000)}k €</text>`;
+  }
+
+  ['T0', 'An 1', 'An 2', 'An 3', 'An 4', 'An 5'].forEach((lbl, i) => {
+    svg += `<text x="${xS(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="10" font-weight="500" font-family="Inter, sans-serif" fill="#4B5550">${lbl}</text>`;
+  });
+
+  svg += `<line id="traj-ch" x1="0" y1="${padT}" x2="0" y2="${padT + pH}" stroke="#111815" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>`;
+  svg += `<rect id="traj-hit" x="${padL}" y="${padT}" width="${pW}" height="${pH}" fill="transparent" style="cursor:crosshair;"/>`;
+  svg += `</svg>`;
+  box.innerHTML = svg;
+
+  document.getElementById('traj-legend').innerHTML = `
+    <span class="lg-i"><i class="lg-s" style="background:#10492E"></i>TerraRisk (${fmtSigned(lastTr)})</span>
+    <span class="lg-i"><i class="lg-s" style="background:#76807B"></i>S0 (${fmtSigned(lastS0)})</span>
+    <span class="lg-i"><i class="lg-s" style="background:#B91C1C"></i>Sans aides (An 3 : ${fmtSigned(tr.trouAn3)})</span>
+  `;
+
+  const hit = document.getElementById('traj-hit');
+  const ch = document.getElementById('traj-ch');
+  const svgEl = box.querySelector('svg');
+  hit.addEventListener('mousemove', e => {
+    const sr = svgEl.getBoundingClientRect();
+    const rx = ((e.clientX - sr.left) / sr.width) * W;
+    const idx = Math.max(1, Math.min(5, Math.round(((rx - padL) / pW) * 5)));
+    const d = ys[idx - 1];
+    const cx = xS(idx);
+    ch.setAttribute('x1', cx); ch.setAttribute('x2', cx); ch.setAttribute('opacity', '0.45');
+    tt.innerHTML = `<strong>${d.label} (cumulé hors DPB)</strong>
+      <div class="tt-n" style="color:#A7F3D0;">TerraRisk : ${fmtSigned(d.cumTr)} (${fmtSigned(d.anTr)}/an)</div>
+      <div>S0 subi : ${fmtSigned(d.cumS0)}</div>
+      <div style="color:#FCA5A5;">Sans aides : ${fmtSigned(d.cumRaw)}</div>`;
+    const wr = wrap.getBoundingClientRect();
+    tt.style.left = `${Math.max(92, Math.min(wr.width - 92, e.clientX - wr.left))}px`;
+    tt.style.top = `${Math.max(46, e.clientY - wr.top - 10)}px`;
+    tt.classList.add('show');
+  });
+  hit.addEventListener('mouseleave', () => {
+    ch.setAttribute('opacity', '0'); tt.classList.remove('show');
+  });
 }
 
 /* ---------- WATERFALL SVG (ROUND TICKS + HOVER TOOLTIP) ---------- */
@@ -734,14 +880,36 @@ function renderStress(calc) {
   document.getElementById('stress-tbl').innerHTML = tbl;
   document.getElementById('ov-dscr').innerHTML = bars;
 
-  const minD = Math.min(...chocs.slice(1).map(c => evalStress(calc, STATE.radarCouv, c).dscr));
+  const fin = computeGreenFinancing(calc, s0);
+  const tr5 = compute5YearTrajectory(calc);
+  const finEl = document.getElementById('fin-strip');
+  if (finEl) {
+    finEl.innerHTML = `
+      <div class="fin-box">
+        <span>Éligibilité Prêt Vert</span>
+        <strong class="pos">${fin.bonif5y > 0 ? fmtEur(fin.bonif5y) + ' économisés' : 'Non activé'}</strong>
+        <small>Bonification -0,60 pt cumulée sur 5 ans</small>
+      </div>
+      <div class="fin-box">
+        <span>Ligne trésorerie tampon</span>
+        <strong class="${fin.ligneVerte === 0 ? 'pos' : 'warn'}">${fin.ligneVerte === 0 ? '0 € (autosuffisant)' : fmtEur(fin.ligneVerte)}</strong>
+        <small>${fin.ligneVerte === 0 ? '0 défaut sur les 4 chocs bancaires' : 'Calibrée sur choc extrême · annuités ' + fmtEur(calc.annuites)}</small>
+      </div>
+      <div class="fin-box">
+        <span>Gain trésorerie 5 ans vs S0</span>
+        <strong class="pos">${fmtSigned(tr5.gain5y)}</strong>
+        <small>Cumul hors DPB : ${fmtSigned(tr5.years[4].cumTr)} vs ${fmtSigned(tr5.years[4].cumS0)}</small>
+      </div>
+    `;
+  }
+
   const stEl = document.getElementById('ov-bank-status');
-  if (minD >= 1.0) {
+  if (fin.minDscr >= 1.0) {
     stEl.className = 'status-txt ok';
-    stEl.textContent = `0 défaut sur 4 chocs (DSCR min ${fmtDec(minD, 2)}×)`;
+    stEl.textContent = `0 défaut sur 4 chocs (DSCR min ${fmtDec(fin.minDscr, 2)}×)`;
   } else {
     stEl.className = 'status-txt warn';
-    stEl.textContent = `Choc extrême : ligne verte 15 k€ recommandée`;
+    stEl.textContent = `Choc extrême : ligne verte ${fmtEur(fin.ligneVerte)} recommandée`;
   }
 }
 
@@ -762,11 +930,13 @@ function renderPassport(calc, score) {
     ? `${prof.nom} · ${prof.commune} · ${calc.sau} ha Grandes Cultures`
     : `${prof.nom} · ${prof.commune} · ${calc.sau} ha · ${Math.round(calc.volKL)} kL livrés (base ${calc.baseLaitKL} kL) · ${calc.haiesKm} km haies`;
 
+  const fin = computeGreenFinancing(calc, s0);
+  const tr5 = compute5YearTrajectory(calc);
   const verdict = score.tier === 'ok'
     ? 'Éligible Prêt Transition Vert bonifié (0 défaut sur les 4 chocs).'
     : score.tier === 'warn'
-      ? 'Dossier solide avec ligne de trésorerie verte de 15 k€ en sécurité.'
-      : 'Ligne de trésorerie verte ou différé d\'annuités requis face aux chocs extrêmes.';
+      ? `Dossier solide avec ligne de trésorerie verte de ${fmtEur(fin.ligneVerte)} en sécurité.`
+      : `Ligne de trésorerie verte (${fmtEur(fin.ligneVerte)}) ou différé d'annuités requis face aux chocs.`;
 
   document.getElementById('pp-sheet').innerHTML = `
     <div class="pp-head">
@@ -815,6 +985,25 @@ function renderPassport(calc, score) {
       <h4>3. Stress-tests bancaires (DSCR = EBE disponible / Annuités ${fmtEur(calc.annuites)})</h4>
       <p style="font-size:0.78rem;color:var(--ink-3);margin:0 0 10px;">EBE incluant DPB de base (${fmtEur(calc.dpb)}). Couverture active : ${STATE.radarCouv} %. Repères : ≥ 1,25× Bancable · 1,00–1,24× Vigilance · &lt; 1,00× Ligne verte.</p>
       <div class="tbl-wrap"><table><thead><tr><th>Scénario de choc</th><th class="r">Conventionnel S0</th><th class="r">Trajectoire TerraRisk</th><th>Statut</th></tr></thead><tbody>${rowsStress}</tbody></table></div>
+    </div>
+
+    <div class="pp-sec">
+      <h4>4. Projection trésorerie 5 ans &amp; dimensionnement Prêt Vert</h4>
+      <div class="fin-strip" style="margin-bottom:10px;">
+        <div class="fin-box"><span>Économie Prêt Vert (5 ans)</span><strong class="pos">${fmtEur(fin.bonif5y)}</strong><small>Bonification -0,60 pt/an</small></div>
+        <div class="fin-box"><span>Ligne tampon recommandée</span><strong class="${fin.ligneVerte === 0 ? 'pos' : 'warn'}">${fin.ligneVerte === 0 ? '0 €' : fmtEur(fin.ligneVerte)}</strong><small>${fin.ligneVerte === 0 ? '0 défaut sur 4 chocs' : 'Filet sur choc extrême'}</small></div>
+        <div class="fin-box"><span>Surplus cumulé 5 ans vs S0</span><strong class="pos">${fmtSigned(tr5.gain5y)}</strong><small>Hors DPB (An 1–5)</small></div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Cumul net hors DPB</th>${tr5.years.map(d => `<th class="r">${d.label}</th>`).join('')}</tr></thead>
+          <tbody>
+            <tr><td>Conventionnel S0</td>${tr5.years.map(d => `<td class="r">${fmtSigned(d.cumS0)}</td>`).join('')}</tr>
+            <tr><td>Transition sans aides</td>${tr5.years.map(d => `<td class="r" style="color:var(--red);">${fmtSigned(d.cumRaw)}</td>`).join('')}</tr>
+            <tr class="hl"><td>Trajectoire TerraRisk</td>${tr5.years.map(d => `<td class="r">${fmtSigned(d.cumTr)}</td>`).join('')}</tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <div class="pp-legal">
@@ -929,11 +1118,13 @@ function recalcAll() {
 
   renderWaterfall(calc, 'wf-ov', 'tt-wf-ov');
   renderWaterfall(calc, 'wf-sim', 'tt-wf-sim');
+  render5YearChart(calc);
   renderRotation(calc);
   renderMarketChart(calc);
   renderRadarAndAlerts(calc);
   renderStress(calc);
   renderPassport(calc, score);
+  saveLocalState();
 }
 
 /* ---------- STATE HANDLERS ---------- */
@@ -1056,12 +1247,166 @@ function exportJSON() {
     norme: 'TerraRisk Portabilité Data-Agri / RGPD',
     exploitation: STATE.farmProfiles[STATE.farm],
     mode: STATE.farm, horizon: STATE.phase, couverture_pct: STATE.radarCouv,
+    inputs: STATE.farm === 'plaine' ? readPlaineInputs() : readBocageInputs(),
     simulation: STATE.lastCalc, score: STATE.lastScore
   };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
   a.download = `TerraRisk_${STATE.farm}_${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
+}
+
+function showImportFeedback(msg, cls = 'ok') {
+  const box = document.getElementById('import-feedback');
+  if (!box) return;
+  box.innerHTML = `<div class="notice ${cls}" style="margin-bottom:12px;"><span>${msg}</span></div>`;
+  clearTimeout(box._t);
+  box._t = setTimeout(() => { box.innerHTML = ''; }, 7000);
+}
+
+function parseTelepacCsv(text, fileName, profileOverride) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  let totalHa = 0, legHa = 0, prairieHa = 0, haiesKm = 0, count = 0;
+  for (const line of lines) {
+    const sep = line.includes(';') ? ';' : (line.includes('\t') ? '\t' : ',');
+    const parts = line.split(sep).map(s => s.trim().replace(/^"|"$/g, ''));
+    if (parts.length < 2) continue;
+    const raw = parts.join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (raw.includes('surface_ha') || raw.includes('culture')) continue;
+    const numMatch = [...parts.slice(1)].reverse().map(p => Number(p.replace(',', '.'))).find(n => !Number.isNaN(n) && n > 0);
+    if (!numMatch) continue;
+    if (/haie|bocag|lineaire/.test(raw)) {
+      haiesKm += numMatch > 50 ? numMatch / 1000 : numMatch;
+      continue;
+    }
+    if (/ble|colza|orge|mais|pois|feverole|legum|luzerne|trefle|meteil|prairie|herbe|lin|betterave/.test(raw)) {
+      totalHa += numMatch; count++;
+      if (/pois|feverole|legum|luzerne|trefle|meteil/.test(raw)) legHa += numMatch;
+      if (/prairie|herbe/.test(raw)) prairieHa += numMatch;
+    }
+  }
+  if (totalHa < 10) {
+    showImportFeedback('Format CSV non reconnu (colonnes attendues : Culture ; Surface_ha).', 'warn');
+    return;
+  }
+  const targetFarm = (prairieHa / totalHa >= 0.30 || haiesKm > 0) ? 'bocage' : 'plaine';
+  if (STATE.farm !== targetFarm) setFarm(targetFarm);
+  if (profileOverride) {
+    STATE.farmProfiles[targetFarm] = { ...STATE.farmProfiles[targetFarm], ...profileOverride };
+    document.getElementById('f-nom').value = STATE.farmProfiles[targetFarm].nom;
+    document.getElementById('f-commune').value = STATE.farmProfiles[targetFarm].commune;
+    if (profileOverride.annuites) {
+      STATE.customAnnuites = true;
+      document.getElementById('f-annuites').value = profileOverride.annuites;
+    }
+  }
+  if (targetFarm === 'bocage') {
+    const sauVal = Math.max(50, Math.min(220, Math.round(totalHa / 10) * 10));
+    document.getElementById('b-sau').value = sauVal;
+    if (haiesKm > 0) document.getElementById('b-haies').value = Math.max(0, Math.min(18, Math.round(haiesKm)));
+    const sojaRed = Math.min(75, Math.max(10, Math.round(((legHa / totalHa) * 400) / 5) * 5));
+    if (legHa > 0) document.getElementById('b-soja').value = sojaRed;
+  } else {
+    const sauVal = Math.max(60, Math.min(320, Math.round(totalHa / 10) * 10));
+    document.getElementById('p-sau').value = sauVal;
+    const legPct = Math.min(25, Math.max(0, Math.round(((legHa / totalHa) * 100) / 2.5) * 2.5));
+    document.getElementById('p-leg').value = legPct;
+  }
+  STATE.preset = 'custom';
+  ['s0','s1','s2'].forEach(k => document.getElementById('btn-' + k).classList.remove('active'));
+  recalcAll();
+  showImportFeedback(`<strong>Import TelePAC réussi (${fileName})</strong> — ${count} îlots lus · ${Math.round(totalHa)} ha (${Math.round(legHa)} ha légumineuses/méteils${haiesKm > 0 ? ` · ${fmtDec(haiesKm)} km haies` : ''}).`);
+}
+
+function handleFileImport(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const txt = String(reader.result || '');
+    if (file.name.toLowerCase().endsWith('.json')) {
+      try {
+        const d = JSON.parse(txt);
+        if (d.mode === 'bocage' || d.mode === 'plaine') {
+          setFarm(d.mode);
+          if (d.exploitation) {
+            STATE.farmProfiles[d.mode] = { ...STATE.farmProfiles[d.mode], ...d.exploitation };
+            document.getElementById('f-nom').value = STATE.farmProfiles[d.mode].nom;
+            document.getElementById('f-commune').value = STATE.farmProfiles[d.mode].commune;
+            if (d.exploitation.annuites) { STATE.customAnnuites = true; document.getElementById('f-annuites').value = d.exploitation.annuites; }
+          }
+          if (d.inputs) {
+            const i = d.inputs;
+            if (d.mode === 'plaine') {
+              if (i.sau) document.getElementById('p-sau').value = i.sau;
+              if (i.legPct !== undefined) document.getElementById('p-leg').value = i.legPct;
+              if (i.redN !== undefined) document.getElementById('p-azote').value = i.redN;
+              if (i.redIft !== undefined) document.getElementById('p-ift').value = i.redIft;
+            } else {
+              if (i.sau) document.getElementById('b-sau').value = i.sau;
+              if (i.laitKL) document.getElementById('b-lait').value = i.laitKL;
+              if (i.haiesKm !== undefined) document.getElementById('b-haies').value = i.haiesKm;
+              if (i.redSoja !== undefined) document.getElementById('b-soja').value = i.redSoja;
+              if (i.redN !== undefined) document.getElementById('b-azote').value = i.redN;
+            }
+          }
+          recalcAll();
+          showImportFeedback(`<strong>Sauvegarde JSON restaurée</strong> — ${STATE.farmProfiles[d.mode].nom}.`);
+          return;
+        }
+      } catch (_) {}
+      showImportFeedback('Fichier JSON invalide.', 'danger');
+    } else {
+      parseTelepacCsv(txt, file.name);
+    }
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+function loadTelepacDemo() {
+  if (STATE.farm === 'plaine') {
+    const sampleCsv = [
+      'Ilot;Culture;Surface_ha',
+      '1;Blé tendre hiver;68,5',
+      '2;Colza hiver;32,0',
+      '3;Orge hiver;27,5',
+      '4;Maïs grain;16,0',
+      '5;Pois protéagineux;20,0',
+      '6;Féverole printemps;16,0'
+    ].join('\n');
+    parseTelepacCsv(sampleCsv, 'TelePAC_Calvados_2026.csv', { nom: 'EARL Plaine de Falaise', commune: 'Fourneaux-le-Val (14700)', annuites: 46000 });
+  } else {
+    const sampleCsv = [
+      'Ilot;Culture;Surface_ha',
+      '1;Prairie permanente;66,0',
+      '2;Maïs ensilage;28,0',
+      '3;Céréales paille blé;16,0',
+      '4;Méteil protéique trèfle;20,0',
+      'H1;Linéaire haies bocagères km;10,0'
+    ].join('\n');
+    parseTelepacCsv(sampleCsv, 'TelePAC_Bocage14_2026.csv', { nom: 'GAEC du Pré-Bocage', commune: 'Aunay-sur-Odon (14260)', annuites: 48000 });
+  }
+}
+
+function saveLocalState() {
+  try {
+    localStorage.setItem('terrarisk_v31_profiles', JSON.stringify(STATE.farmProfiles));
+  } catch (_) {}
+}
+
+function resetFarmDefaults() {
+  try { localStorage.removeItem('terrarisk_v31_profiles'); } catch (_) {}
+  STATE.farmProfiles = {
+    plaine: { nom: 'EARL Plaine de Caen', commune: 'Falaise (14700)', annuites: 42000 },
+    bocage: { nom: 'GAEC du Bocage Virois', commune: 'Vire Normandie (14500)', annuites: 44000 }
+  };
+  STATE.customAnnuites = false;
+  document.getElementById('p-sau').value = 160;
+  document.getElementById('b-sau').value = 110;
+  document.getElementById('b-lait').value = 700;
+  document.getElementById('b-haies').value = 8;
+  setFarm(STATE.farm);
+  applyPreset('S2');
+  showImportFeedback('Paramètres pilotes Calvados réinitialisés.');
 }
 
 /* ---------- EVENT BINDINGS ---------- */
@@ -1087,6 +1432,18 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('pp-json').addEventListener('click', exportJSON);
   document.getElementById('btn-pdf').addEventListener('click', () => { switchView('passport'); setTimeout(() => window.print(), 140); });
   document.getElementById('pp-print').addEventListener('click', () => window.print());
+
+  // Import CSV/JSON, TelePAC Demo & Reset
+  const fileInp = document.getElementById('file-import');
+  document.getElementById('btn-import').addEventListener('click', () => fileInp.click());
+  fileInp.addEventListener('change', e => { if (e.target.files[0]) handleFileImport(e.target.files[0]); e.target.value = ''; });
+  document.getElementById('btn-telepac-demo').addEventListener('click', loadTelepacDemo);
+  document.getElementById('btn-reset').addEventListener('click', resetFarmDefaults);
+
+  try {
+    const saved = JSON.parse(localStorage.getItem('terrarisk_v31_profiles') || 'null');
+    if (saved && saved.plaine && saved.bocage) STATE.farmProfiles = saved;
+  } catch (_) {}
 
   document.getElementById('open-legal').addEventListener('click', () => document.getElementById('legal-modal').classList.add('open'));
   document.getElementById('close-legal').addEventListener('click', () => document.getElementById('legal-modal').classList.remove('open'));
@@ -1155,7 +1512,6 @@ window.addEventListener('DOMContentLoaded', () => {
   const params = new URLSearchParams(window.location.search);
   const f = params.get('farm');
   const v = params.get('view');
-  if (f === 'bocage') setFarm('bocage');
-  else applyPreset('S2');
+  setFarm(f === 'bocage' ? 'bocage' : 'plaine');
   if (v && VIEW_NAMES[v]) switchView(v);
 });
