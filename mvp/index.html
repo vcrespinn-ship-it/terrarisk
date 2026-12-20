@@ -1,0 +1,382 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TerraRisk — Copilote AgriFinTech Calvados (MVP Démo)</title>
+  <link rel="icon" type="image/png" href="assets/logo_terrarisk_icone_officiel.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Barre supérieure fixe -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="../" class="brand" style="text-decoration:none;color:inherit;" title="Retour à la page TerraRisk">
+        <img src="assets/logo_terrarisk_icone_officiel.png" alt="Icône TerraRisk" />
+        <div>
+          <div class="brand-title"><span class="t1">Terra</span><span class="t2">Risk</span></div>
+          <div class="brand-sub">AgriFinTech · Copilote Risque &amp; Transition</div>
+        </div>
+      </a>
+
+      <div class="context-controls">
+        <!-- Sélecteur Archétype Calvados -->
+        <div class="segmented" role="group" aria-label="Territoire Calvados">
+          <button id="btn-plaine" class="active" onclick="setFarmType('plaine')">🌾 Plaine de Caen (160 ha)</button>
+          <button id="btn-bocage" onclick="setFarmType('bocage')">🐄 Bocage Calvados (110 ha · 80 VL)</button>
+        </div>
+
+        <!-- Sélecteur Phase Transition -->
+        <div class="segmented green" role="group" aria-label="Horizon de transition">
+          <button id="btn-an13" class="active" onclick="setPhase('an1_3')">An 1–3 (Transition)</button>
+          <button id="btn-an4" onclick="setPhase('an4_plus')">An 4+ (Stabilisé)</button>
+        </div>
+
+        <!-- Score de Résilience Live -->
+        <div class="score-pill tabular" title="Score de Résilience Bancaire TerraRisk sur 100">
+          <div>
+            <span class="lbl">Score Résilience</span>
+            <span class="val" id="hdr-score">-- / 100</span>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <!-- Navigation 3 Modules -->
+    <nav class="tabs-bar">
+      <div class="tabs-inner">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="sim" onclick="switchTab('sim')">1. Simulateur Marge de Transition</button>
+          <button class="tab-btn" data-tab="radar" onclick="switchTab('radar')">2. Radar Marchés, Paliers &amp; Stress-Tests</button>
+          <button class="tab-btn" data-tab="passport" onclick="switchTab('passport')">3. Passeport Transition Bankable (PDF)</button>
+        </div>
+        <div class="tabs-meta">
+          <span class="badge-calvados">Pilote Calvados (14) · Données Déc. 2026</span>
+        </div>
+      </a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- Bandeau de sélection rapide S0 / S1 / S2 -->
+    <section class="scenario-bar">
+      <div class="scenario-title">
+        <h2 id="farm-headline">Exploitation type Plaine de Caen / Falaise — 160 ha Grandes Cultures</h2>
+        <p id="farm-subline">Ajustez librement les curseurs ci-dessous ou chargez un scénario calibré (Arvalis, Idele, PAC 2025, AESN).</p>
+      </div>
+      <div class="scenario-actions">
+        <div class="segmented" role="group" aria-label="Scénarios prédéfinis">
+          <button id="btn-s0" onclick="applyPreset('S0')">S0 Conventionnel</button>
+          <button id="btn-s1" onclick="applyPreset('S1')">S1 Progressif</button>
+          <button id="btn-s2" class="active" onclick="applyPreset('S2')">S2 Bas-Carbone</button>
+        </div>
+        <button class="btn primary sm" onclick="switchTab('passport')">📄 Voir Passeport PDF</button>
+      </div>
+    </section>
+
+    <!-- ===================== ONGLET 1 : SIMULATEUR MARGE DE TRANSITION ===================== -->
+    <section id="tab-sim" class="tab-panel active">
+      <div class="grid-sim">
+        <!-- Colonne gauche : paramètres exploitation -->
+        <aside class="card">
+          <div class="card-header">
+            <h3>⚙️ Paramètres de l'exploitation</h3>
+            <span class="tag" id="tag-mode">Plaine 14</span>
+          </div>
+
+          <!-- Contrôles PLAINE -->
+          <div id="controls-plaine">
+            <div class="control-group">
+              <div class="control-row"><label for="p-sau">Surface agricole (SAU)</label><span class="val tabular" id="v-p-sau">160 ha</span></div>
+              <input type="range" id="p-sau" min="60" max="300" step="10" value="160" oninput="onInputChange()" />
+            </div>
+            <div class="control-group">
+              <div class="control-row"><label for="p-leg">Part de légumineuses (pois/féverole)</label><span class="val tabular" id="v-p-leg">17,5 %</span></div>
+              <input type="range" id="p-leg" min="0" max="25" step="2.5" value="17.5" oninput="onInputChange()" />
+            </div>
+            <div class="control-group">
+              <div class="control-row"><label for="p-azote">Réduction engrais azoté minéral</label><span class="val tabular" id="v-p-azote">-25 %</span></div>
+              <input type="range" id="p-azote" min="0" max="35" step="5" value="25" oninput="onInputChange()" />
+            </div>
+            <div class="control-group">
+              <div class="control-row"><label for="p-ift">Réduction phytosanitaires (IFT)</label><span class="val tabular" id="v-p-ift">-25 %</span></div>
+              <input type="range" id="p-ift" min="0" max="35" step="5" value="25" oninput="onInputChange()" />
+            </div>
+
+            <div class="toggle-list">
+              <label class="toggle-item">
+                <input type="checkbox" id="p-eco" checked onchange="onInputChange()" />
+                <div class="toggle-text"><strong>Éco-régime PAC Supérieur (63 €/ha)</strong><span>vs niveau de base 46 €/ha (+17 €/ha net)</span></div>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="p-pse" checked onchange="onInputChange()" />
+                <div class="toggle-text"><strong>PSE Eau Captage AESN (45 €/ha/an)</strong><span>Contrat 5 ans Agence de l'Eau Seine-Normandie</span></div>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="p-filiere" checked onchange="onInputChange()" />
+                <div class="toggle-text"><strong>Prime filière Bas-Carbone Scope 3</strong><span>+12 €/t blé · +18 €/t colza (ex. Agrial)</span></div>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="p-lbc" checked onchange="onInputChange()" />
+                <div class="toggle-text"><strong>Label Bas-Carbone (32 €/tCO₂ net)</strong><span>Arbitrage anti-double-comptage Scope 3 auto</span></div>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="p-pret" checked onchange="onInputChange()" />
+                <div class="toggle-text"><strong>Bonification Prêt Vert (-0,60 pt)</strong><span>Sur encours transition 150 k€ (+900 €/an)</span></div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Contrôles BOCAGE -->
+          <div id="controls-bocage" style="display:none;">
+            <div class="control-group">
+              <div class="control-row"><label for="b-sau">Surface agricole (SAU)</label><span class="val tabular" id="v-b-sau">110 ha</span></div>
+              <input type="range" id="b-sau" min="50" max="200" step="10" value="110" oninput="onInputChange()" />
+            </div>
+            <div class="control-group">
+              <div class="control-row"><label for="b-lait">Volume lait livré (référence)</label><span class="val tabular" id="v-b-lait">700 000 L</span></div>
+              <input type="range" id="b-lait" min="350" max="1100" step="50" value="700" oninput="onInputChange()" />
+            </div>
+            <div class="control-group">
+              <div class="control-row"><label for="b-haies">Linéaire de haies gérées (PGDH)</label><span class="val tabular" id="v-b-haies">8,0 km</span></div>
+              <input type="range" id="b-haies" min="0" max="16" step="1" value="8" oninput="onInputChange()" />
+            </div>
+            <div class="control-group">
+              <div class="control-row"><label for="b-soja">Baisse tourteau soja importé (méteils)</label><span class="val tabular" id="v-b-soja">-60 %</span></div>
+              <input type="range" id="b-soja" min="0" max="70" step="10" value="60" oninput="onInputChange()" />
+            </div>
+            <div class="control-group">
+              <div class="control-row"><label for="b-azote">Réduction azote minéral prairies/cultures</label><span class="val tabular" id="v-b-azote">-35 %</span></div>
+              <input type="range" id="b-azote" min="0" max="45" step="5" value="35" oninput="onInputChange()" />
+            </div>
+
+            <div class="toggle-list">
+              <label class="toggle-item">
+                <input type="checkbox" id="b-eco" checked onchange="onInputChange()" />
+                <div class="toggle-text"><strong>Éco-régime PAC Supérieur (63 €/ha)</strong><span>Voie prairies / pratiques agroécologiques</span></div>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="b-bonushaies" checked onchange="onInputChange()" />
+                <div class="toggle-text"><strong>Bonus Haies PAC 2025+ (20 €/ha)</strong><span>Label Haie · Non cumulable avec PSE Haies</span></div>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="b-pse" checked onchange="onInputChange()" />
+                <div class="toggle-text"><strong>PSE Herbe &amp; Bocage AESN (70 €/ha/an)</strong><span>Arbitrage auto vs Bonus Haies PAC</span></div>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="b-filiere" checked onchange="onInputChange()" />
+                <div class="toggle-text"><strong>Prime Lait Bas-Carbone (+15 €/1 000 L)</strong><span>Agrial / Isigny / Bleu-Blanc-Cœur Scope 3</span></div>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="b-lbc" checked onchange="onInputChange()" />
+                <div class="toggle-text"><strong>LBC CarbonAgri &amp; Haies SYMBIOSE</strong><span>32 €/tCO₂ net · anti-double-comptage auto</span></div>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="b-pret" checked onchange="onInputChange()" />
+                <div class="toggle-text"><strong>Bonification Prêt Vert (-0,60 pt)</strong><span>Sur encours transition 130 k€ (+780 €/an)</span></div>
+              </label>
+            </div>
+          </div>
+
+          <details class="sources-box">
+            <summary>📚 D'où viennent ces chiffres ? (Sources)</summary>
+            <p style="margin:8px 0 0;">Référentiels 2024–2026 : <strong>Arvalis</strong> (ImpactCoutProduction, Gestim+), <strong>Terres Inovia</strong>, <strong>Chambres d'Agriculture de Normandie</strong>, <strong>Idele INOSYS &amp; CAP'2ER</strong>, <strong>ADEME Base Empreinte</strong> (9,2 kg CO₂e/kg N), <strong>Arrêtés PAC 2025</strong> (Éco-régimes 46/63 €/ha, Bonus Haies 20 €/ha, Aide légumineuses 122–124 €/ha), <strong>AESN</strong> (PSE), <strong>Méthode Haies SYMBIOSE Normandie</strong> (3,5 tCO₂e/km/an). Marges présentées <em>hors DPB de base</em> (~130 €/ha) pour isoler l'effet pur de la transition.</p>
+          </details>
+        </aside>
+
+        <!-- Colonne droite : résultats, arbitrages, cascade & impact -->
+        <div>
+          <!-- Bandeaux d'arbitrage anti-double-comptage -->
+          <div id="arbitrage-banners"></div>
+
+          <!-- 4 KPI Cards -->
+          <div class="kpi-grid tabular">
+            <div class="kpi-card red" id="card-marge-hors">
+              <div class="kpi-label">Marge hors aides env.</div>
+              <div class="kpi-value" id="kpi-marge-hors">-- €</div>
+              <div class="kpi-sub" id="kpi-marge-hors-sub">Trou de transition brut</div>
+            </div>
+            <div class="kpi-card green">
+              <div class="kpi-label">Aides &amp; primes arbitrées</div>
+              <div class="kpi-value pos" id="kpi-aides">-- €</div>
+              <div class="kpi-sub" id="kpi-aides-sub">Zéro double comptage</div>
+            </div>
+            <div class="kpi-card green">
+              <div class="kpi-label">Marge nette TerraRisk</div>
+              <div class="kpi-value pos" id="kpi-marge-avec">-- €</div>
+              <div class="kpi-sub" id="kpi-marge-avec-sub">Hors DPB de base</div>
+            </div>
+            <div class="kpi-card gold">
+              <div class="kpi-label" id="kpi-pm-label">Point mort Blé Tendre</div>
+              <div class="kpi-value" id="kpi-pm">-- €/t</div>
+              <div class="kpi-sub" id="kpi-pm-sub">vs S0 conventionnel</div>
+            </div>
+          </div>
+
+          <!-- Graphique Cascade (Waterfall) SVG -->
+          <div class="card">
+            <div class="card-header">
+              <h3>📊 Cascade Financière — Comment TerraRisk comble le « trou de transition »</h3>
+              <span class="tag" id="tag-horizon">An 1–3 (Transition)</span>
+            </div>
+            <div class="chart-box" id="chart-waterfall"></div>
+          </div>
+
+          <!-- Bandeau Impact Environnemental Mesurable -->
+          <div class="impact-strip tabular">
+            <div class="impact-item">
+              <div class="iv" id="imp-co2">-- tCO₂eq/an</div>
+              <div class="il">Émissions évitées &amp; carbone stocké (certifiable LBC/Scope 3)</div>
+            </div>
+            <div class="impact-item">
+              <div class="iv" id="imp-levier2">--</div>
+              <div class="il" id="imp-levier2-lbl">Réduction azote minéral</div>
+            </div>
+            <div class="impact-item">
+              <div class="iv" id="imp-levier3">--</div>
+              <div class="il" id="imp-levier3-lbl">Baisse IFT / préservation eau</div>
+            </div>
+          </div>
+        </div>
+      </a>
+    </section>
+
+    <!-- ===================== ONGLET 2 : RADAR MARCHÉS, PALIERS & STRESS-TESTS ===================== -->
+    <section id="tab-radar" class="tab-panel">
+      <div class="grid-2">
+        <!-- Carte gauche : Courbes historiques 2021-2026 -->
+        <div class="card">
+          <div class="card-header">
+            <h3>📈 Historique Marchés 2021–2026 &amp; Seuil de Rentabilité</h3>
+            <div class="segmented" style="padding:2px;">
+              <button id="mkt-btn-ble" class="active" style="padding:4px 9px;font-size:0.76rem;" onclick="setMarketSeries('ble')">Blé</button>
+              <button id="mkt-btn-colza" style="padding:4px 9px;font-size:0.76rem;" onclick="setMarketSeries('colza')">Colza</button>
+              <button id="mkt-btn-azote" style="padding:4px 9px;font-size:0.76rem;" onclick="setMarketSeries('azote')">Azote</button>
+              <button id="mkt-btn-lait" style="padding:4px 9px;font-size:0.76rem;" onclick="setMarketSeries('lait')">Lait</button>
+              <button id="mkt-btn-soja" style="padding:4px 9px;font-size:0.76rem;" onclick="setMarketSeries('soja')">Soja</button>
+            </div>
+          </div>
+          <div class="chart-box" id="chart-market"></div>
+          <div class="chart-legend" id="chart-market-legend"></div>
+        </div>
+
+        <!-- Carte droite : Plan de sécurisation par paliers + Radar Intrants -->
+        <div class="card">
+          <div class="card-header">
+            <h3>🎯 Paliers de Sécurisation &amp; Radar Intrants (Déc. 2026)</h3>
+            <span class="tag">0 jargon boursier</span>
+          </div>
+
+          <div class="grid-2" style="gap:12px;margin-bottom:12px;">
+            <div class="control-group" style="margin-bottom:0;">
+              <div class="control-row">
+                <label for="r-couv" id="lbl-r-couv">Part déjà sécurisée</label>
+                <span class="val tabular" id="v-r-couv">60 %</span>
+              </div>
+              <input type="range" id="r-couv" min="0" max="80" step="10" value="60" oninput="onRadarChange()" />
+            </div>
+            <div class="control-group" style="margin-bottom:0;">
+              <div class="control-row">
+                <label for="r-prix" id="lbl-r-prix">Prix net ferme simulé</label>
+                <span class="val tabular" id="v-r-prix">213 €/t</span>
+              </div>
+              <input type="range" id="r-prix" min="150" max="280" step="2" value="213" oninput="onRadarChange()" />
+            </div>
+          </div>
+
+          <div id="radar-alerts"></div>
+          <div class="table-wrap" id="paliers-table-wrap"></div>
+        </div>
+      </a>
+
+      <!-- Stress-Tests Bancaires DSCR -->
+      <div class="card" style="margin-top:20px;">
+        <div class="card-header">
+          <h3>🏦 Stress-Tests Bancaires (Coups durs climatiques &amp; marchés — Ratio DSCR)</h3>
+          <span class="tag">EBE dispo (avec DPB) / Annuités bancaires</span>
+        </div>
+
+        <div class="choc-presets" id="choc-presets">
+          <button class="btn sm active" data-choc="base" onclick="selectChocPreset('base')">Situation de base</button>
+          <button class="btn sm" data-choc="prix" onclick="selectChocPreset('prix')">Choc 1 : Chute prix</button>
+          <button class="btn sm" data-choc="climat" onclick="selectChocPreset('climat')">Choc 2 : Climat / Sécheresse</button>
+          <button class="btn sm" data-choc="intrants" onclick="selectChocPreset('intrants')">Choc 3 : Flambée intrants</button>
+          <button class="btn sm" data-choc="double" onclick="selectChocPreset('double')">Choc 4 : Crise combinée</button>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
+            <div class="control-group" style="margin:0;">
+              <div class="control-row"><label for="st-prix">Choc Prix</label><span class="val tabular" id="v-st-prix">0 %</span></div>
+              <input type="range" id="st-prix" min="-35" max="15" step="5" value="0" oninput="onStressSlider()" />
+            </div>
+            <div class="control-group" style="margin:0;">
+              <div class="control-row"><label for="st-rdt">Choc Volume/Rdt</label><span class="val tabular" id="v-st-rdt">0 %</span></div>
+              <input type="range" id="st-rdt" min="-30" max="10" step="5" value="0" oninput="onStressSlider()" />
+            </div>
+            <div class="control-group" style="margin:0;">
+              <div class="control-row"><label for="st-intr">Choc Intrants</label><span class="val tabular" id="v-st-intr">0 %</span></div>
+              <input type="range" id="st-intr" min="-10" max="50" step="5" value="0" oninput="onStressSlider()" />
+            </div>
+          </div>
+          <div id="stress-live-banner"></div>
+        </div>
+
+        <div class="table-wrap" id="stress-table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- ===================== ONGLET 3 : PASSEPORT TRANSITION BANKABLE (PDF) ===================== -->
+    <section id="tab-passport" class="tab-panel">
+      <div class="passport-toolbar">
+        <div>
+          <strong style="color:var(--navy);font-size:1rem;">Aperçu prêt à exporter (Format A4 — 2 pages imprimables / PDF)</strong>
+          <div style="font-size:0.82rem;color:var(--slate-500);">Ce document reflète en temps réel tous les réglages effectués dans les onglets 1 et 2.</div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn" onclick="exportJSON()">💾 Exporter données (JSON · Data-Agri)</button>
+          <button class="btn primary" onclick="window.print()">🖨️ Exporter en PDF / Imprimer le Passeport</button>
+        </div>
+      </a>
+
+      <article class="passport-sheet" id="passport-content">
+        <!-- Généré dynamiquement par app.js -->
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div>
+      <strong>TerraRisk</strong> — Prototype MVP Concours Entrepreneuriat à Impact ESA 2027 (16e édition) · OAD analytique hors champ AMF / MIFID II / ORIAS.
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span class="data-agri-badge">🛡️ Aligné RGPD &amp; Charte Data-Agri (FNSEA/JA)</span>
+      <button class="btn sm" onclick="toggleModal(true)">⚖️ Cadre légal &amp; Sources</button>
+    </div>
+  </footer>
+
+  <!-- Modale Cadre Légal & Data-Agri -->
+  <div class="modal-backdrop" id="legal-modal" onclick="if(event.target===this) toggleModal(false)">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3>⚖️ Cadre Réglementaire OAD &amp; Engagements Data-Agri</h3>
+        <button class="btn sm" onclick="toggleModal(false)">Fermer ✕</button>
+      </div>
+      <p style="font-size:0.86rem;color:var(--slate-700);">
+        <strong>Avertissement réglementaire — Outil d'Aide à la Décision (OAD) :</strong> TerraRisk est un logiciel d'analyse technico-économique, environnementale et de simulation financière à vocation informative. TerraRisk <strong>ne fournit aucun conseil en investissement financier (CIF)</strong> au sens de la directive européenne MIFID II, <strong>n'exécute ni ne transmet aucun ordre</strong> sur les marchés réglementés, <strong>ne distribue aucun produit d'assurance ou de crédit</strong> et <strong>ne détient aucun fonds client</strong>. Les décisions de commercialisation de récoltes physiques auprès des coopératives relèvent de la seule responsabilité de l'exploitant.
+      </p>
+      <h4 style="color:var(--forest);margin:14px 0 8px;font-size:0.9rem;">Nos 5 Engagements Données Agricoles (RGPD &amp; Charte Data-Agri)</h4>
+      <ul style="font-size:0.84rem;color:var(--slate-700);padding-left:18px;margin:0;line-height:1.55;">
+        <li><strong>Propriété 100 % agriculteur :</strong> aucune appropriation des données comptables ou agronomiques.</li>
+        <li><strong>Opt-in strict :</strong> aucun partage automatique avec la banque ou la coopérative ; vous seul exportez votre Passeport PDF.</li>
+        <li><strong>Hébergement souverain UE :</strong> serveurs France / Union européenne, conformité RGPD.</li>
+        <li><strong>Portabilité &amp; effacement en 1 clic :</strong> export JSON/PDF disponible en permanence.</li>
+        <li><strong>Transparence totale :</strong> chaque barème (PAC 2025, ADEME, Arvalis, Idele, AESN) est sourcé et visible.</li>
+      </ul>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
+

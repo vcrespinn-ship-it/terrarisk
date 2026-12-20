@@ -1,0 +1,270 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TerraRisk — Sécuriser les marges. Accélérer la transition agricole.</title>
+  <link rel="icon" type="image/png" href="assets/logo_terrarisk_icone_officiel.png" />
+  <style>
+    :root {
+      --navy: #10253A; --forest: #10492E; --leaf: #1E824C; --leaf-bg: #ECFDF5;
+      --gold: #D97706; --slate-700: #334155; --slate-500: #64748B;
+      --border: #E2E8F0; --bg: #F8FAFC; --white: #FFFFFF;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Inter", "Segoe UI", sans-serif; color: var(--navy); background: var(--white); line-height: 1.55; }
+    a { text-decoration: none; }
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 0 22px; }
+
+    /* Navbar */
+    nav { position: sticky; top: 0; background: rgba(255,255,255,0.95); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); z-index: 30; }
+    .nav-in { display: flex; align-items: center; justify-content: space-between; height: 70px; gap: 16px; }
+    .nav-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.25rem; color: var(--navy); }
+    .nav-brand img { height: 40px; }
+    .nav-brand span { color: var(--forest); }
+    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 0.9rem; font-weight: 600; color: var(--slate-700); }
+    .nav-links a:hover { color: var(--forest); }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 10px; font-weight: 700; font-size: 0.92rem; transition: all 0.16s; cursor: pointer; border: none; }
+    .btn-primary { background: var(--forest); color: var(--white); }
+    .btn-primary:hover { background: #0B3822; transform: translateY(-1px); }
+    .btn-outline { background: var(--white); color: var(--navy); border: 1.5px solid var(--navy); }
+    .btn-outline:hover { background: var(--bg); }
+
+    /* Hero */
+    .hero { background: linear-gradient(180deg, #F4FBF7 0%, #FFFFFF 100%); padding: 64px 0 56px; border-bottom: 1px solid var(--border); }
+    .hero-grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 40px; align-items: center; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 8px; background: var(--leaf-bg); color: var(--forest); border: 1px solid #A7F3D0; padding: 5px 13px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; margin-bottom: 16px; }
+    h1 { font-size: 2.65rem; line-height: 1.12; letter-spacing: -0.03em; margin: 0 0 18px; color: var(--navy); }
+    h1 em { font-style: normal; color: var(--leaf); }
+    .hero p.lead { font-size: 1.08rem; color: var(--slate-700); margin: 0 0 26px; max-width: 600px; }
+    .cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .hero-card { background: var(--white); border: 1px solid var(--border); border-radius: 18px; padding: 26px; box-shadow: 0 16px 40px rgba(16,37,58,0.09); }
+    .hero-card h3 { margin: 0 0 14px; font-size: 1rem; color: var(--navy); border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .stat-line { display: flex; justify-content: space-between; align-items: baseline; padding: 9px 0; border-bottom: 1px dashed var(--border); font-size: 0.9rem; }
+    .stat-line:last-child { border-bottom: none; }
+    .stat-line strong { font-size: 1.08rem; color: var(--forest); font-variant-numeric: tabular-nums; }
+    .stat-line strong.gold { color: var(--gold); }
+
+    /* Sections */
+    section { padding: 64px 0; }
+    section.alt { background: var(--bg); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .sec-head { text-align: center; max-width: 720px; margin: 0 auto 42px; }
+    .sec-head h2 { font-size: 1.95rem; margin: 0 0 10px; letter-spacing: -0.02em; }
+    .sec-head p { margin: 0; color: var(--slate-500); font-size: 1rem; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+
+    .card { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 24px; box-shadow: 0 4px 16px rgba(16,37,58,0.04); }
+    .card h3 { margin: 0 0 10px; font-size: 1.1rem; color: var(--navy); }
+    .card p { margin: 0; font-size: 0.92rem; color: var(--slate-700); }
+    .card ul { margin: 12px 0 0; padding-left: 18px; font-size: 0.9rem; color: var(--slate-700); }
+    .card li { margin-bottom: 6px; }
+    .num-badge { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border-radius: 10px; background: var(--navy); color: var(--white); font-weight: 800; margin-bottom: 12px; }
+
+    /* Pricing */
+    .price-card { display: flex; flex-direction: column; justify-content: space-between; position: relative; }
+    .price-card.featured { border: 2px solid var(--forest); box-shadow: 0 12px 30px rgba(16,73,46,0.12); }
+    .ribbon { position: absolute; top: -12px; right: 18px; background: var(--forest); color: var(--white); font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; text-transform: uppercase; }
+    .price { font-size: 2rem; font-weight: 800; color: var(--navy); margin: 10px 0 4px; font-variant-numeric: tabular-nums; }
+    .price small { font-size: 0.85rem; font-weight: 600; color: var(--slate-500); }
+
+    /* Waitlist */
+    .cta-box { background: linear-gradient(135deg, var(--navy) 0%, var(--forest) 100%); color: var(--white); border-radius: 18px; padding: 40px 32px; text-align: center; }
+    .cta-box h2 { margin: 0 0 10px; font-size: 1.85rem; }
+    .cta-box p { margin: 0 auto 24px; max-width: 620px; opacity: 0.9; }
+    .wait-form { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; max-width: 640px; margin: 0 auto; }
+    .wait-form input, .wait-form select { padding: 12px 14px; border-radius: 9px; border: none; font-size: 0.92rem; min-width: 210px; }
+    .wait-form button { background: var(--gold); color: var(--white); }
+    .wait-form button:hover { background: #B45309; }
+    #wait-msg { margin-top: 14px; font-weight: 700; color: #A7F3D0; min-height: 22px; }
+
+    footer { padding: 28px 0; border-top: 1px solid var(--border); font-size: 0.82rem; color: var(--slate-500); text-align: center; }
+
+    @media (max-width: 900px) {
+      .hero-grid, .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+      h1 { font-size: 2rem; }
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="wrap nav-in">
+      <a href="#" class="nav-brand">
+        <img src="assets/logo_terrarisk_icone_officiel.png" alt="TerraRisk" />
+        Terra<span>Risk</span>
+      </a>
+      <div class="nav-links">
+        <a href="#territoire">Plaine &amp; Bocage</a>
+        <a href="#solution">Comment ça marche</a>
+        <a href="#tarifs">Tarifs</a>
+        <a href="#contact">Bêta Calvados</a>
+      </div>
+      <a href="./mvp/" class="btn btn-primary">⚡ Tester le simulateur</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="eyebrow">🌱 Pilote Normandie · Calvados (Plaine de Caen &amp; Bocage)</div>
+        <h1>Sécurisez vos marges.<br/>Rendez votre transition <em>rentable dès l'année 1.</em></h1>
+        <p class="lead">
+          La transition agroécologique ne bloque pas par manque de savoir-faire : elle bloque à cause du risque de trésorerie des 3 premières années. <strong>TerraRisk</strong> relie vos coûts de production, la volatilité des marchés (céréales, lait, azote, soja) et vos aides environnementales dans un seul copilote clair — sans jargon financier.
+        </p>
+        <div class="cta-row">
+          <a href="./mvp/" class="btn btn-primary">🚀 Ouvrir le prototype interactif</a>
+          <a href="plaquette_agriculteur.html" class="btn btn-outline">📄 Plaquette Agriculteur</a>
+          <a href="plaquette_banque_cooperative.html" class="btn btn-outline">🏦 Plaquette Banque / Coop</a>
+        </div>
+      </div>
+
+      <div class="hero-card">
+        <h3>📊 Résultats simulés — Fermes types Calvados (An 1–3)</h3>
+        <div class="stat-line"><span>Plaine de Caen (160 ha) · Point mort Blé</span><strong>-26,2 €/t <small>(an 4+)</small></strong></div>
+        <div class="stat-line"><span>Plaine · Score Résilience Bancaire</span><strong>94 / 100 · 0 défaut</strong></div>
+        <div class="stat-line"><span>Bocage Virois (80 VL · 8 km haies) · PM Lait</span><strong>-44,7 €/1 000 L <small>(an 4+)</small></strong></div>
+        <div class="stat-line"><span>Bocage · Choc intrants (+35 % soja/N)</span><strong>DSCR 1,37 🟢</strong></div>
+        <div class="stat-line"><span>Impact Carbone mesurable / ferme</span><strong class="gold">162 à 170 tCO₂eq/an</strong></div>
+      </div>
+    </div>
+  </header>
+
+  <section id="territoire">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Conçu pour les deux réalités du Calvados (et du Grand Ouest)</h2>
+        <p>Un seul département, deux systèmes agricoles complémentaires : grandes cultures de plaine et polyculture-élevage bocager.</p>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>🌾 Plaine de Caen &amp; Falaise (Grandes Cultures)</h3>
+          <p>Blé tendre, colza, orge, maïs, pois &amp; féverole : pilotez votre marge face au MATIF et à la hausse de l'azote minéral (MACF 2026).</p>
+          <ul>
+            <li>Calcul du <strong>point mort net ferme</strong> (base locale Calvados intégrée).</li>
+            <li>Paliers simples de sécurisation par tranches de 20 % via contrats coopérative.</li>
+            <li>Empilement PAC, aides légumineuses (122 €/ha), PSE Captage AESN &amp; Scope 3.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>🐄 Bocage Virois, Bessin &amp; Pays d'Auge (Élevage)</h3>
+          <p>Élevage laitier, prairies &amp; haies : maîtrisez l'effet ciseaux prix du lait vs soja importé et valorisez enfin votre bocage.</p>
+          <ul>
+            <li><strong>Arbitrage automatique anti-double-comptage</strong> : Bonus Haies PAC (20 €/ha) vs PSE Herbe/Bocage AESN (70 €/ha).</li>
+            <li>Valorisation <strong>Label Bas-Carbone Haies (SYMBIOSE)</strong> + Prime Lait Scope 3.</li>
+            <li>Chiffrage de la résilience sécheresse &amp; autonomie protéique (méteils).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="solution" class="alt">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>3 modules concrets, zéro jargon opaque</h2>
+        <p>Le premier pont unifié entre pilotage de marché, empilement des revenus environnementaux et analyse de risque bancaire.</p>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <div class="num-badge">1</div>
+          <h3>Simulateur Marge de Transition</h3>
+          <p>Visualisez immédiatement le « trou de transition » des années 1 à 3 et comment l'empilement arbitré des aides (PAC, PSE, LBC, primes filières, prêt vert) le transforme en marge positive.</p>
+        </div>
+        <div class="card">
+          <div class="num-badge">2</div>
+          <h3>Radar Marchés &amp; Stress-Tests</h3>
+          <p>Suivez les cours MATIF, l'ammonitrate et le tourteau de soja traduits en marge €/ha ou €/1 000 L, avec alertes par paliers et simulation de 4 coups durs climatiques/prix (ratio DSCR).</p>
+        </div>
+        <div class="card">
+          <div class="num-badge">3</div>
+          <h3>Passeport Transition Bankable</h3>
+          <p>Exportez en 1 clic un dossier PDF 2 pages clair et sourcé à remettre à votre banque (prêt vert bonifié) ou à votre coopérative (Scope 3). Partage 100 % volontaire (Charte Data-Agri).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tarifs">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Des tarifs clairs, rentabilisés dès les premiers hectares</h2>
+        <p>Moins cher que les OAD de marchés classiques — avec l'agroécologie, les aides et le dossier bancaire en plus.</p>
+      </div>
+      <div class="grid-3">
+        <div class="card price-card">
+          <div>
+            <h3>Découverte</h3>
+            <div class="price">0 € <small>/ mois</small></div>
+            <p>Pour tester le potentiel de transition sur votre ferme.</p>
+            <ul>
+              <li>Simulateur 1 exploitation (Plaine ou Bocage)</li>
+              <li>Estimation du point mort &amp; aides PAC/PSE</li>
+              <li>Accès aux référentiels Calvados</li>
+            </ul>
+          </div>
+          <a href="./mvp/" class="btn btn-outline" style="margin-top:18px;justify-content:center;">Essayer gratuitement</a>
+        </div>
+
+        <div class="card price-card featured">
+          <div class="ribbon">Exploitants</div>
+          <div>
+            <h3>Pro Exploitation</h3>
+            <div class="price">59 € <small>HT / mois</small></div>
+            <p><em>ou 649 € HT/an — rentabilisé dès +4 €/ha.</em></p>
+            <ul>
+              <li>Simulateur multi-scénarios &amp; arbitrages PAC/PSE/LBC</li>
+              <li>Alertes paliers de couverture &amp; radar intrants</li>
+              <li>Stress-tests bancaires &amp; export Passeport PDF illimité</li>
+              <li>Données 100 % propriété agriculteur (RGPD / UE)</li>
+            </ul>
+          </div>
+          <a href="#contact" class="btn btn-primary" style="margin-top:18px;justify-content:center;">Rejoindre la bêta Calvados</a>
+        </div>
+
+        <div class="card price-card">
+          <div>
+            <h3>Partenaires B2B</h3>
+            <div class="price">290 € <small>HT / mois</small></div>
+            <p><em>Banques, Cabinets gestion (25 fermes) · Pack Coopérative : 990 €/mois (100 fermes).</em></p>
+            <ul>
+              <li>Portail multi-exploitations &amp; suivi DSCR</li>
+              <li>Passeport Transition Bankable co-brandé</li>
+              <li>Tableau de bord Scope 3 agrégé (coopératives)</li>
+            </ul>
+          </div>
+          <a href="plaquette_banque_cooperative.html" class="btn btn-outline" style="margin-top:18px;justify-content:center;">Voir l'offre Partenaires</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="contact" class="alt">
+    <div class="wrap">
+      <div class="cta-box">
+        <h2>Programme Pilote Calvados 2027 — Accès Bêta Gratuit</h2>
+        <p>Vous êtes agriculteur en Plaine de Caen ou dans le Bocage, conseiller gestion, banquier ou coopérative ? Rejoignez les 25 exploitations pilotes accompagnées gratuitement en 2027.</p>
+        <form class="wait-form" onsubmit="event.preventDefault(); document.getElementById('wait-msg').textContent='✅ Pré-inscription enregistrée localement (mode démo concours ESA 2027).';">
+          <input type="email" required placeholder="Votre adresse e-mail professionnelle" />
+          <select>
+            <option>Agriculteur — Plaine de Caen / Grandes Cultures</option>
+            <option>Agriculteur — Bocage / Polyculture-Élevage</option>
+            <option>Banque / Cabinet de gestion</option>
+            <option>Coopérative / Laiterie</option>
+          </select>
+          <button type="submit" class="btn">Demander un accès bêta</button>
+        </form>
+        <div id="wait-msg"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      <strong>TerraRisk AgriFinTech</strong> · Projet porté à l'ESA d'Angers — Pilote Calvados (Normandie) · OAD analytique hors champ AMF / MIFID II / ORIAS · Aligné RGPD &amp; Charte Data-Agri (FNSEA/JA).
+    </div>
+  </footer>
+</body>
+</html>
+
