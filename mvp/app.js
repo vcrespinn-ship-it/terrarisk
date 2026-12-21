@@ -317,11 +317,14 @@ function calcPlaine(inp, phase) {
 
   let caVentes = 0, chargesOp = 0, chargesAzote = 0, nTotal = 0, nRef = 0, iftTot = 0, iftRef = 0;
   let tBle = 0, tColza = 0, haLeg = 0;
+  const cropDetails = [];
 
   for (const [k, ha] of Object.entries(asso)) {
     const c = REF.cultures[k];
-    const prod = ha * (c.rdt * soilScale) * rdtFactor;
+    const rdtHa = (c.rdt * soilScale) * rdtFactor;
+    const prod = ha * rdtHa;
     const pxUnit = k === 'ble' ? pxBleBase : c.px;
+    const caHa = rdtHa * pxUnit;
     caVentes += prod * pxUnit;
     if (k === 'ble') tBle += prod;
     if (k === 'colza') tColza += prod;
@@ -331,8 +334,15 @@ function calcPlaine(inp, phase) {
     const costNHa = nHa * pxAzoteKg;
     chargesAzote += ha * costNHa;
     const econPhytoHa = (inp.redIft / 100) * (c.ift * 28);
-    chargesOp += ha * (costNHa + c.opAutres - econPhytoHa + surcoutCouvertsHa);
+    const opHa = costNHa + c.opAutres - econPhytoHa + surcoutCouvertsHa;
+    chargesOp += ha * opHa;
     iftTot += ha * c.ift * (1 - inp.redIft / 100);
+    if (ha > 0.1) {
+      const aideSpecHa = (c.leg ? REF.pac.legGraines : 0)
+        + (inp.filiere && k === 'ble' ? rdtHa * REF.pac.primeBle : 0)
+        + (inp.filiere && k === 'colza' ? rdtHa * REF.pac.primeColza : 0);
+      cropDetails.push({ key: k, nom: c.nom, ha, rdtHa, caHa, opHa, aideSpecHa, mbHa: caHa + aideSpecHa - opHa });
+    }
   }
 
   const s0Asso = { ble: sau * 0.46, colza: sau * 0.21, orge: sau * 0.19, mais: sau * 0.14 };
@@ -435,7 +445,7 @@ function calcPlaine(inp, phase) {
       { nom: 'Prime filière bas-carbone', val: filiere, tag: 'Filière' },
       { nom: 'Label Bas-Carbone sols', val: lbc, tag: 'Carbone' }
     ],
-    dep, resultatCourantEst, encoursVert, tBle, tColza, invLoan, rdtBleBase, pxBleBase, pxAzoteKg
+    dep, resultatCourantEst, encoursVert, tBle, tColza, invLoan, rdtBleBase, pxBleBase, pxAzoteKg, cropDetails
   };
 }
 
@@ -1752,6 +1762,66 @@ function recalcAll() {
       </tbody>
     </table>
   `;
+
+  // Unit economics breakdown (€/ha by crop in Plaine, €/1 000 L in Bocage)
+  const unitTitle = document.getElementById('sim-unit-title');
+  const unitMeta = document.getElementById('sim-unit-meta');
+  const unitTbl = document.getElementById('sim-unit-tbl');
+  if (unitTbl) {
+    if (calc.type === 'plaine') {
+      if (unitTitle) unitTitle.textContent = 'Marge brute par culture (€/ha)';
+      if (unitMeta) unitMeta.textContent = 'Produit + aide couplée / prime filière - charges op.';
+      const moyCa = calc.caVentes / calc.sau;
+      const moyOp = (calc.chargesOp - calc.mrcNet) / calc.sau;
+      const moyAideSpec = calc.cropDetails.reduce((s, c) => s + c.ha * c.aideSpecHa, 0) / calc.sau;
+      const moyMb = moyCa + moyAideSpec - moyOp;
+      unitTbl.innerHTML = `
+        <table>
+          <thead><tr><th>Culture</th><th class="r">Surface</th><th class="r">Rdt</th><th class="r">Produit</th><th class="r">Charges op.</th><th class="r">Marge brute</th></tr></thead>
+          <tbody>
+            ${calc.cropDetails.map(c => `<tr>
+              <td><strong>${escHtml(c.nom)}</strong></td>
+              <td class="r">${fmtDec(c.ha, 1)} ha</td>
+              <td class="r">${fmtDec(c.rdtHa, 1)} t/ha</td>
+              <td class="r">${fmtEur(c.caHa + c.aideSpecHa)}/ha</td>
+              <td class="r">-${fmtEur(c.opHa)}/ha</td>
+              <td class="r" style="color:var(--ok);font-weight:700;">${fmtEur(c.mbHa)}/ha</td>
+            </tr>`).join('')}
+            <tr class="hl">
+              <td>Moyenne pondérée (${calc.sau} ha)</td>
+              <td class="r">${calc.sau} ha</td>
+              <td class="r">-</td>
+              <td class="r">${fmtEur(moyCa + moyAideSpec)}/ha</td>
+              <td class="r">-${fmtEur(moyOp)}/ha</td>
+              <td class="r">${fmtEur(moyMb)}/ha</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+    } else {
+      if (unitTitle) unitTitle.textContent = 'Décomposition aux 1 000 litres (€/1 000 L)';
+      if (unitMeta) unitMeta.textContent = `Volume livré ${Math.round(calc.volKL)} kL, repère atelier lait`;
+      const k = v => `${fmtDec(v / calc.volKL, 1)} €`;
+      const kSign = v => `${v >= 0 ? '+' : ''}${fmtDec(v / calc.volKL, 1)} €`;
+      unitTbl.innerHTML = `
+        <table>
+          <thead><tr><th>Poste aux 1 000 L</th><th class="r">S0 Conv.</th><th class="r">Simulation</th></tr></thead>
+          <tbody>
+            <tr><td>Prix du lait payé</td><td class="r">${fmtDec(s0.pxLait, 1)} €</td><td class="r"><strong>${fmtDec(calc.pxLait, 1)} €</strong></td></tr>
+            <tr><td>Autres ventes (viande et céréales)</td><td class="r">${fmtDec(s0.caAutres / s0.volKL, 1)} €</td><td class="r">${k(calc.caAutres)}</td></tr>
+            <tr><td>Aides totales (PAC socle + env.)</td><td class="r">${fmtDec(s0.aidesTotal / s0.volKL, 1)} €</td><td class="r" style="color:var(--ok);font-weight:700;">${k(calc.aidesTotal)}</td></tr>
+            <tr><td>Coût alimentaire acheté</td><td class="r">-${fmtDec(s0.chargesAlim / s0.volKL, 1)} €</td><td class="r">-${k(calc.chargesAlim)}</td></tr>
+            <tr><td>Engrais et autres charges op.</td><td class="r">-${fmtDec((s0.chargesOp - s0.chargesAlim) / s0.volKL, 1)} €</td><td class="r">-${k(calc.chargesOp - calc.chargesAlim)}</td></tr>
+            <tr><td>Charges de structure décaissées</td><td class="r">-${fmtDec(s0.chargesStrCash / s0.volKL, 1)} €</td><td class="r">-${k(calc.chargesStrCash)}</td></tr>
+            <tr class="row-sub"><td>EBE aux 1 000 L</td><td class="r">${fmtDec(s0.ebe / s0.volKL, 1)} €</td><td class="r">${k(calc.ebe)}</td></tr>
+            <tr><td>Annuités MLT nettes</td><td class="r">-${fmtDec(s0.annuitesNettes / s0.volKL, 1)} €</td><td class="r">-${k(calc.annuitesNettes)}</td></tr>
+            <tr><td>Prélèvements privés (${calc.assoc} assoc.)</td><td class="r">-${fmtDec(s0.prelevements / s0.volKL, 1)} €</td><td class="r">-${k(calc.prelevements)}</td></tr>
+            <tr class="hl"><td>Disponible / 1 000 L (= Prix - Point mort)</td><td class="r">${s0.margeSecurite >= 0 ? '+' : ''}${fmtDec(s0.margeSecurite / s0.volKL, 1)} €</td><td class="r">${kSign(calc.margeSecurite)}</td></tr>
+          </tbody>
+        </table>
+      `;
+    }
+  }
 
   renderWaterfall(calc, 'wf-ov', 'tt-wf-ov');
   renderTrajectoryChart(calc);
