@@ -797,6 +797,23 @@ function computeScore(calc, tauxCouvPct) {
   return { total, scoreMarge, scoreStress, scoreImpact, defaults, tier, verdictShort };
 }
 
+function getPresetCalc(calc, preset, phaseOverride) {
+  const ph = phaseOverride || STATE.phase;
+  const inv = calc.invLoan && calc.invLoan.amount > 0
+    ? { amount: calc.invLoan.amount, years: calc.invLoan.years, rate: calc.invLoan.rateStd, differe: calc.invLoan.differe, subvPct: calc.invLoan.subvPct, sharePct: calc.invLoan.sharePct }
+    : { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0, sharePct: 100 };
+  if (calc.type === 'plaine') {
+    const base = { sau: calc.sau, associes: calc.assoc, annuites: calc.annuitesBrutes, prelevements: calc.prelevements, rdtBle: calc.rdtBleBase, pxBle: calc.pxBleBase, pxAzoteKg: calc.pxAzoteKg, invest: inv };
+    if (preset === 'S0') return calcPlaine({ ...base, legPct: 0, redN: 0, redIft: 0, ecoSup: false, pse: false, filiere: false, lbc: false, mrc: false, pret: false, differe: false }, ph);
+    if (preset === 'S1') return calcPlaine({ ...base, legPct: 10, redN: 15, redIft: 15, ecoSup: true, pse: true, filiere: true, lbc: false, mrc: true, pret: true, differe: false }, ph);
+    return calcPlaine({ ...base, legPct: 17.5, redN: 25, redIft: 25, ecoSup: true, pse: true, filiere: true, lbc: true, mrc: true, pret: true, differe: false }, ph);
+  }
+  const baseB = { sau: calc.sau, associes: calc.assoc, annuites: calc.annuitesBrutes, prelevements: calc.prelevements, laitKL: calc.baseLaitKL, haiesKm: calc.haiesKm, pxLait: calc.pxLait, pxSoja: calc.pxSoja, pxAzoteKg: calc.pxAzoteKg, invest: inv };
+  if (preset === 'S0') return calcBocage({ ...baseB, redSoja: 0, redN: 0, ecoSup: false, bonusHaies: false, pse: false, filiere: false, lbc: false, mrc: false, pret: false, differe: false }, ph);
+  if (preset === 'S1') return calcBocage({ ...baseB, redSoja: 35, redN: 20, ecoSup: true, bonusHaies: false, pse: true, filiere: true, lbc: false, mrc: false, pret: true, differe: false }, ph);
+  return calcBocage({ ...baseB, redSoja: 60, redN: 35, ecoSup: true, bonusHaies: true, pse: true, filiere: true, lbc: true, mrc: false, pret: true, differe: false }, ph);
+}
+
 function getS0Calc(calc, phaseOverride) {
   const ph = phaseOverride || STATE.phase;
   if (calc.type === 'plaine') {
@@ -1930,6 +1947,35 @@ function recalcAll() {
     }
   }
 
+  // 3-scenario live comparison table (S0 vs S1 vs S2 on the user's exact farm parameters)
+  const comp3El = document.getElementById('sim-comp3-tbl');
+  if (comp3El) {
+    const c0 = getPresetCalc(calc, 'S0');
+    const c1 = getPresetCalc(calc, 'S1');
+    const c2 = getPresetCalc(calc, 'S2');
+    const intrChoc = getChocs(calc.type).find(x => x.id === 'intrants');
+    const couv1 = calc.type === 'plaine' ? 40 : 30;
+    const couv2 = calc.type === 'plaine' ? 60 : 50;
+    const s0i = evalStress(c0, 0, intrChoc), s1i = evalStress(c1, couv1, intrChoc), s2i = evalStress(c2, couv2, intrChoc);
+    const regRow = calc.type === 'plaine'
+      ? `<tr><td>Score Écorégime voie Pratiques</td><td class="r">${c0.ecoCheck.pts} pts / 5</td><td class="r">${c1.ecoCheck.pts} pts / 5</td><td class="r" style="color:var(--ok);font-weight:700;">${c2.ecoCheck.pts} pts / 5</td></tr>`
+      : `<tr><td>Chargement / Nitrates (seuil 170)</td><td class="r">${fmtDec(c0.nitCheck.chargementUgbSfp, 2)} UGB (${Math.round(c0.nitCheck.nOrgHaSau)} kg)</td><td class="r">${fmtDec(c1.nitCheck.chargementUgbSfp, 2)} UGB (${Math.round(c1.nitCheck.nOrgHaSau)} kg)</td><td class="r">${fmtDec(c2.nitCheck.chargementUgbSfp, 2)} UGB (${Math.round(c2.nitCheck.nOrgHaSau)} kg)</td></tr>`;
+    comp3El.innerHTML = `
+      <table>
+        <thead><tr><th>Indicateur (${STATE.phase === 'an1_3' ? 'An 1-3' : 'An 4+'})</th><th class="r">S0 Conv.</th><th class="r">S1 Modéré</th><th class="r">S2 TerraRisk</th></tr></thead>
+        <tbody>
+          <tr><td>EBE annuel</td><td class="r">${fmtEur(c0.ebe)}</td><td class="r">${fmtEur(c1.ebe)}</td><td class="r"><strong>${fmtEur(c2.ebe)}</strong></td></tr>
+          <tr class="hl"><td>Marge de sécurité</td><td class="r">${fmtSigned(c0.margeSecurite)}</td><td class="r">${fmtSigned(c1.margeSecurite)}</td><td class="r">${fmtSigned(c2.margeSecurite)}</td></tr>
+          <tr><td>Point mort (${calc.unitePM})</td><td class="r">${fmtDec(c0.pmApres)}</td><td class="r">${fmtDec(c1.pmApres)}</td><td class="r"><strong>${fmtDec(c2.pmApres)}</strong></td></tr>
+          <tr><td>DSCR Base</td><td class="r">${fmtDec(c0.dscr, 2)}×</td><td class="r">${fmtDec(c1.dscr, 2)}×</td><td class="r"><strong>${fmtDec(c2.dscr, 2)}×</strong></td></tr>
+          <tr><td>DSCR Choc Intrants (+35 %)</td><td class="r">${fmtDscrShort(s0i)}</td><td class="r">${fmtDscrShort(s1i)}</td><td class="r" style="color:var(--ok);font-weight:700;">${fmtDscrShort(s2i)}</td></tr>
+          <tr><td>Carbone évité ou stocké</td><td class="r">0 tCO₂eq</td><td class="r">${fmtDec(c1.co2Total)} tCO₂eq</td><td class="r"><strong>${fmtDec(c2.co2Total)} tCO₂eq</strong></td></tr>
+          ${regRow}
+        </tbody>
+      </table>
+    `;
+  }
+
   renderWaterfall(calc, 'wf-ov', 'tt-wf-ov');
   renderTrajectoryChart(calc);
   renderRotation(calc);
@@ -2187,6 +2233,17 @@ function buildTreasuryCsv(calc, cf, prof) {
     lines.push(['TOTAL', '-', fNum(calc.invLoan.coutInteretsActive), fNum(calc.invLoan.borrowed), fNum(calc.invLoan.borrowed + calc.invLoan.coutInteretsActive), '0,00']);
   }
 
+  const p0 = getPresetCalc(calc, 'S0'), p1 = getPresetCalc(calc, 'S1'), p2 = getPresetCalc(calc, 'S2');
+  lines.push(
+    [],
+    ['7. COMPARATIF 3 SCENARIOS SUR CETTE FERME', 'S0 Conventionnel', 'S1 Modere', 'S2 TerraRisk'],
+    ['EBE annuel (EUR)', fNum(p0.ebe), fNum(p1.ebe), fNum(p2.ebe)],
+    ['Marge de securite (EUR)', fNum(p0.margeSecurite), fNum(p1.margeSecurite), fNum(p2.margeSecurite)],
+    ['Point mort (' + calc.unitePM + ')', fNum(p0.pmApres), fNum(p1.pmApres), fNum(p2.pmApres)],
+    ['DSCR base', fNum(p0.dscr), fNum(p1.dscr), fNum(p2.dscr)],
+    ['Carbone evite/stocke (tCO2eq/an)', fNum(p0.co2Total), fNum(p1.co2Total), fNum(p2.co2Total)]
+  );
+
   return '\uFEFF' + lines.map(row => row.join(';')).join('\r\n');
 }
 
@@ -2283,29 +2340,52 @@ function showImportFeedback(msgHtml, cls = 'ok') {
   box._t = setTimeout(() => { box.innerHTML = ''; }, 8000);
 }
 
-function parseTelepacCsv(text, fileName, profileOverride) {
-  const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 2000);
+function parseTelepacCsvData(text) {
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 2000);
   let totalHa = 0, legHa = 0, prairieHa = 0, haiesKm = 0, count = 0;
+  let surfIdx = -1, cultIdx = -1;
+
   for (const line of lines) {
     const sep = line.includes(';') ? ';' : (line.includes('\t') ? '\t' : ',');
     const parts = line.split(sep).map(s => s.trim().replace(/^"|"$/g, ''));
     if (parts.length < 2) continue;
-    const raw = parts.join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const normParts = parts.map(p => p.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+    const raw = normParts.join(' ');
+    if (normParts.some(p => /surface|superficie|surf_ha|\bha\b/.test(p)) && normParts.some(p => /cult|code|ilot|libelle|parcelle/.test(p))) {
+      surfIdx = normParts.findIndex(p => /surface|superficie|surf|\bha\b/.test(p));
+      cultIdx = normParts.findIndex(p => /cult|libelle|espece|code_c/.test(p));
+      continue;
+    }
     if (raw.includes('surface_ha') || raw.includes('culture')) continue;
-    const numMatch = [...parts.slice(1)].reverse().map(p => Number(p.replace(',', '.'))).find(n => Number.isFinite(n) && n > 0 && n <= 10000);
+
+    let numMatch = null;
+    if (surfIdx >= 0 && surfIdx < parts.length) {
+      const candidate = Number(parts[surfIdx].replace(/\s/g, '').replace(',', '.'));
+      if (Number.isFinite(candidate) && candidate > 0 && candidate <= 10000) numMatch = candidate;
+    }
+    if (numMatch === null) {
+      numMatch = [...parts.slice(1)].reverse().map(p => Number(p.replace(/\s/g, '').replace(',', '.'))).find(n => Number.isFinite(n) && n > 0 && n <= 10000);
+    }
     if (!numMatch) continue;
+
+    const cultText = (cultIdx >= 0 && cultIdx < normParts.length) ? normParts[cultIdx] : raw;
     if (/haie|bocag|lineaire/.test(raw)) {
       haiesKm += numMatch > 50 ? numMatch / 1000 : numMatch;
       continue;
     }
-    if (/ble|colza|orge|mais|pois|feverole|legum|luzerne|trefle|meteil|prairie|herbe|lin|betterave|\b(bth|bdh|btp|czh|czp|orh|orp|mis|mie|ppr|poi|fev|luz|trf|pph|ptr|mlg)\b/.test(raw)) {
+    if (/ble|colza|orge|mais|pois|feverole|legum|luzerne|trefle|meteil|prairie|herbe|lin|betterave|triticale|avoine|seigle|\b(bth|bdh|btp|czh|czp|orh|orp|mis|mie|ppo|ppr|poi|phs|fev|fvl|luz|trf|tre|trn|pph|ptr|mlg|mlc|lnh|lnp|btv|trh|avh|sgh)\b/.test(cultText)) {
       totalHa += numMatch; count++;
-      if (/pois|feverole|legum|luzerne|trefle|meteil|\b(ppr|poi|fev|luz|trf|mlg)\b/.test(raw)) legHa += numMatch;
-      if (/prairie|herbe|\b(pph|ptr)\b/.test(raw)) prairieHa += numMatch;
+      if (/pois|feverole|legum|luzerne|trefle|meteil|\b(ppo|ppr|poi|phs|fev|fvl|luz|trf|tre|trn|mlg|mlc)\b/.test(cultText)) legHa += numMatch;
+      if (/prairie|herbe|\b(pph|ptr)\b/.test(cultText)) prairieHa += numMatch;
     }
   }
+  return { totalHa, legHa, prairieHa, haiesKm, count };
+}
+
+function parseTelepacCsv(text, fileName, profileOverride) {
+  const { totalHa, legHa, prairieHa, haiesKm, count } = parseTelepacCsvData(text);
   if (totalHa < 10) {
-    showImportFeedback('Format CSV non reconnu. Colonnes attendues : <code>Culture ; Surface_ha</code> (exemple : Blé tendre ; 68,5).', 'danger');
+    showImportFeedback('Format CSV non reconnu. Colonnes attendues : <code>Culture ; Surface_ha</code> (ou cliquez sur Modèle CSV).', 'danger');
     return;
   }
   const targetFarm = (prairieHa / totalHa >= 0.30 || haiesKm > 0) ? 'bocage' : 'plaine';
