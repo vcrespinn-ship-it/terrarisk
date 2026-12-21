@@ -1547,7 +1547,8 @@ function recalcAll() {
   // Slider value labels
   document.getElementById('v-f-associes').textContent = `${prof.associes} associé${prof.associes > 1 ? 's' : ''}`;
   document.getElementById('v-f-annuites').textContent = fmtEur(prof.annuites);
-  document.getElementById('v-f-prelev').textContent = fmtEur(prof.prelevements);
+  const mensParAssoc = Math.round(prof.prelevements / (12 * Math.max(1, prof.associes)));
+  document.getElementById('v-f-prelev').textContent = `${fmtEur(prof.prelevements)} (${fmtEur(mensParAssoc)}/mois/assoc.)`;
   document.getElementById('v-t-start').textContent = fmtEur(STATE.startCash);
 
   if (calc.type === 'plaine') {
@@ -1779,6 +1780,60 @@ function selectChoc(id, silent = false) {
   if (!silent && STATE.lastCalc) renderStress(STATE.lastCalc, getS0Calc(STATE.lastCalc));
 }
 
+function csvSafeCell(val) {
+  let s = String(val ?? '').replace(/\r?\n/g, ' ');
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  if (s.includes(';') || s.includes('"')) s = `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+function buildTreasuryCsv(calc, cf, prof) {
+  const fNum = n => Number(n).toFixed(2).replace('.', ',');
+  const lines = [
+    ['TerraRisk - Plan de tresorerie 12 mois et synthese comptable'],
+    ['Exploitation', csvSafeCell(prof.nom), 'Commune', csvSafeCell(prof.commune)],
+    ['Systeme', calc.type === 'plaine' ? 'Plaine grandes cultures' : 'Bocage laitier', 'SAU (ha)', calc.sau, 'Associes', calc.assoc],
+    [],
+    ['Indicateur annuel', 'Montant (EUR ou unite)'],
+    ['Produit des ventes', fNum(calc.caVentes)],
+    ['Aides PAC socle (DPB + redistributif)', fNum(calc.aidesSocle)],
+    ['Aides environnementales arbitrees', fNum(calc.aidesEnv)],
+    ['Charges operationnelles', fNum(calc.chargesOp)],
+    ['Charges de structure decaissees', fNum(calc.chargesStrCash)],
+    ['Excedent Brut d Exploitation (EBE)', fNum(calc.ebe)],
+    ['Annuites MLT nettes', fNum(calc.annuitesNettes)],
+    ['Prelevements prives', fNum(calc.prelevements)],
+    ['Marge de securite (Disponible)', fNum(calc.margeSecurite)],
+    ['Point mort tresorerie (' + calc.unitePM + ')', fNum(calc.pmApres)],
+    ['Taux endettement Annuites / EBE (%)', fNum(calc.tauxEndettement)],
+    ['DSCR base apres prelevements', fNum(calc.dscr)],
+    ['Plafond DEP annuel', fNum(calc.dep.plafond)],
+    ['Point bas tresorerie (' + cf.minMonth + ')', fNum(cf.minBal)],
+    ['Credit campagne estime', fNum(cf.picBfr)],
+    [],
+    ['Mois', 'Encaissements (EUR)', 'Decaissements (EUR)', 'Flux net (EUR)', 'Solde fin de mois (EUR)']
+  ];
+  cf.rows.forEach(r => {
+    lines.push([r.m, fNum(r.inc), fNum(r.out), fNum(r.net), fNum(r.bal)]);
+  });
+  const totInc = cf.rows.reduce((s, r) => s + r.inc, 0);
+  const totOut = cf.rows.reduce((s, r) => s + r.out, 0);
+  const totNet = cf.rows.reduce((s, r) => s + r.net, 0);
+  lines.push(['TOTAL ANNUEL', fNum(totInc), fNum(totOut), fNum(totNet), fNum(cf.endBal)]);
+  return '\uFEFF' + lines.map(row => row.join(';')).join('\r\n');
+}
+
+function exportTreasuryCsv() {
+  if (!STATE.lastCalc || !STATE.lastCash) return;
+  const csv = buildTreasuryCsv(STATE.lastCalc, STATE.lastCash, STATE.farmProfiles[STATE.farm]);
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+  a.href = url;
+  a.download = `TerraRisk_Tresorerie_${STATE.farm}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function exportJSON() {
   const payload = {
     export_date: new Date().toISOString(),
@@ -1993,6 +2048,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btn-json').addEventListener('click', exportJSON);
   document.getElementById('pp-json').addEventListener('click', exportJSON);
+  document.getElementById('btn-csv-excel').addEventListener('click', exportTreasuryCsv);
   document.getElementById('btn-pdf').addEventListener('click', () => { switchView('passport'); setTimeout(() => window.print(), 140); });
   document.getElementById('pp-print').addEventListener('click', () => window.print());
 

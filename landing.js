@@ -216,7 +216,7 @@ document.addEventListener('DOMContentLoaded', () => {
         { name: 'Choc Intrants +35 % (Bocage)', val: 'S0 0,65× → 1,39×', cls: 'ok', ico: ICO_OK },
         { name: 'Sécheresse fourragère (Bocage)', val: 'S0 0,47× → 1,03×', cls: 'ok', ico: ICO_OK }
       ],
-      foot: 'Prêt Vert (-0,60 pt) et option différé 24 mois inclus dans le Passeport A4.',
+      foot: 'Simulateur d\'emprunt (aides NAI Normandie 30 à 50 % et différé 24 mois) relié au Passeport A4.',
       query: '?farm=plaine&view=passport'
     }
   ];
