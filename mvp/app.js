@@ -1292,13 +1292,15 @@ function renderRadarAndAlerts(calc, cf) {
     }
     alerts.push({ cls: 'warn', txt: `<strong>Azote minéral (560 €/t, ${azStats.pct}e percentile) :</strong> fractionner les achats, baisse structurelle de -${Math.round(calc.nBaissePct)} % active.` });
 
-    tbl = `<table><thead><tr><th>Tranche</th><th class="r">Seuil net</th><th class="r">Cumul</th><th>Statut</th><th>Contrat physique</th></tr></thead><tbody>`;
+    const trancheT = Math.round(calc.tBle * 0.20);
+    tbl = `<table><thead><tr><th>Tranche</th><th class="r">Volume blé</th><th class="r">Seuil net</th><th class="r">Gain vs PM</th><th>Statut</th><th>Contrat physique</th></tr></thead><tbody>`;
     paliers.forEach(p => {
       const done = STATE.radarCouv >= p.cum, reached = px >= p.s;
+      const gainTr = Math.round(trancheT * (p.s - pm));
       const st = done
         ? `<span class="tag-txt green">${ICO.ok}Couvert</span>`
         : (reached ? `<span class="tag-txt orange">${ICO.warn}À sécuriser</span>` : `<span class="tag-txt muted">En veille</span>`);
-      tbl += `<tr><td><strong>${p.tr}</strong></td><td class="r">${fmtDec(p.s)} €/t</td><td class="r">${p.cum} %</td><td>${st}</td><td>${p.out}</td></tr>`;
+      tbl += `<tr><td><strong>${p.tr}</strong></td><td class="r">${trancheT} t (${p.cum} %)</td><td class="r">${fmtDec(p.s)} €/t</td><td class="r">+${fmtEur(gainTr)}</td><td>${st}</td><td>${p.out}</td></tr>`;
     });
     tbl += `</tbody></table>`;
   } else {
@@ -1312,10 +1314,12 @@ function renderRadarAndAlerts(calc, cf) {
     }
     alerts.push({ cls: 'warn', txt: `<strong>Tourteau de soja (462 €/t, ${sjStats.pct}e percentile) :</strong> autonomie méteils (-${fmtDec(calc.sojaEviteT)} t/an), acheter les compléments sur repli.` });
 
+    const mens10 = Math.round((calc.volKL * 10) / 12);
+    const alimKl = fmtDec(calc.chargesAlim / calc.volKL, 1);
     tbl = `<table><thead><tr><th>Poste Bocage</th><th>Repère actuel</th><th>Action concrète</th></tr></thead><tbody>
-      <tr><td><strong>Lait livré (${Math.round(calc.volKL)} kL)</strong></td><td class="num">${px} €/kL vs PM ${fmtDec(pm)} €</td><td>Contrat pluriannuel indexé coût de production + prime bas-carbone</td></tr>
-      <tr><td><strong>Tourteau de soja</strong></td><td class="num">462 €/t (${sjStats.pct}e percentile)</td><td>Substitution par méteils (-${fmtDec(calc.sojaEviteT)} t/an)</td></tr>
-      <tr><td><strong>Aléa fourrager</strong></td><td>Risque sécheresse estivale</td><td>${calc.mrcActif ? 'Assurance prairies MRC active + ' : ''}${calc.haiesKm} km de haies valorisés</td></tr>
+      <tr><td><strong>Lait livré (${Math.round(calc.volKL)} kL)</strong></td><td class="num">${px} €/kL vs PM ${fmtDec(pm)} € (+/- 10 € = ${fmtEur(mens10)}/mois)</td><td>Contrat pluriannuel indexé coût de production + prime bas-carbone</td></tr>
+      <tr><td><strong>Ration achetée et soja</strong></td><td class="num">${alimKl} €/kL (${fmtDec(calc.sojaRestantT)} t soja restantes)</td><td>Substitution par méteils (-${fmtDec(calc.sojaEviteT)} t/an), achats sur repli</td></tr>
+      <tr><td><strong>Fourrages et chargement</strong></td><td class="num">${fmtDec(calc.nitCheck.chargementUgbSfp, 2)} UGB/ha SFP (${Math.round(calc.nitCheck.nOrgHaSau)} kg N/ha)</td><td>${calc.mrcActif ? 'Assurance prairies MRC active + ' : ''}${calc.haiesKm} km de haies valorisés</td></tr>
     </tbody></table>`;
   }
 
@@ -2192,7 +2196,8 @@ function buildTreasuryCsv(calc, cf, prof) {
     ['DSCR base apres prelevements', fNum(calc.dscr)],
     ['Plafond DEP annuel', fNum(calc.dep.plafond)],
     ['Point bas tresorerie (' + cf.minMonth + ')', fNum(cf.minBal)],
-    ['Credit campagne estime', fNum(cf.picBfr)]
+    ['Credit campagne estime', fNum(cf.picBfr)],
+    ['Capacite emprunt bancable restante (seuils 50% EBE et DSCR 1,25x)', fNum(calcBorrowingCapacity(calc).capMaxEmprunt)]
   ];
   if (calc.type === 'plaine' && calc.ecoCheck) {
     lines.push(['Score Ecoregime voie Pratiques (sur 5 pts)', String(calc.ecoCheck.pts)]);
