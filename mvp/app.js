@@ -1988,12 +1988,13 @@ function csvSafeCell(val) {
 
 function buildTreasuryCsv(calc, cf, prof) {
   const fNum = n => Number(n).toFixed(2).replace('.', ',');
+  const s0 = getS0Calc(calc);
   const lines = [
-    ['TerraRisk - Plan de tresorerie 12 mois et synthese comptable'],
+    ['TerraRisk - Synthese comptable, tresorerie 12 mois, marges unitaires et stress-tests'],
     ['Exploitation', csvSafeCell(prof.nom), 'Commune', csvSafeCell(prof.commune)],
     ['Systeme', calc.type === 'plaine' ? 'Plaine grandes cultures' : 'Bocage laitier', 'SAU (ha)', calc.sau, 'Associes', calc.assoc],
     [],
-    ['Indicateur annuel', 'Montant (EUR ou unite)'],
+    ['1. COMPTE DE RESULTAT ANNUEL', 'Montant (EUR ou unite)'],
     ['Produit des ventes', fNum(calc.caVentes)],
     ['Aides PAC socle (DPB + redistributif)', fNum(calc.aidesSocle)],
     ['Aides environnementales arbitrees', fNum(calc.aidesEnv)],
@@ -2008,10 +2009,17 @@ function buildTreasuryCsv(calc, cf, prof) {
     ['DSCR base apres prelevements', fNum(calc.dscr)],
     ['Plafond DEP annuel', fNum(calc.dep.plafond)],
     ['Point bas tresorerie (' + cf.minMonth + ')', fNum(cf.minBal)],
-    ['Credit campagne estime', fNum(cf.picBfr)],
-    [],
-    ['Mois', 'Encaissements (EUR)', 'Decaissements (EUR)', 'Flux net (EUR)', 'Solde fin de mois (EUR)']
+    ['Credit campagne estime', fNum(cf.picBfr)]
   ];
+  if (calc.invLoan && calc.invLoan.amount > 0) {
+    lines.push(
+      ['Projet investissement HT', fNum(calc.invLoan.amount)],
+      ['Subvention NAI / FranceAgriMer (' + calc.invLoan.subvPct + ' %)', fNum(calc.invLoan.subvAmt)],
+      ['Capital emprunte projet', fNum(calc.invLoan.borrowed)],
+      ['Nouvelle annuite integree', fNum(calc.invLoan.annActive)]
+    );
+  }
+  lines.push([], ['2. PLAN DE TRESORERIE 12 MOIS', 'Encaissements (EUR)', 'Decaissements (EUR)', 'Flux net (EUR)', 'Solde fin de mois (EUR)']);
   cf.rows.forEach(r => {
     lines.push([r.m, fNum(r.inc), fNum(r.out), fNum(r.net), fNum(r.bal)]);
   });
@@ -2019,7 +2027,80 @@ function buildTreasuryCsv(calc, cf, prof) {
   const totOut = cf.rows.reduce((s, r) => s + r.out, 0);
   const totNet = cf.rows.reduce((s, r) => s + r.net, 0);
   lines.push(['TOTAL ANNUEL', fNum(totInc), fNum(totOut), fNum(totNet), fNum(cf.endBal)]);
+
+  lines.push([], ['3. AIDES ARBITREES', 'Categorie', 'Montant annuel (EUR)', 'Par ha (EUR)']);
+  calc.aidesDetail.forEach(a => {
+    lines.push([csvSafeCell(a.nom), csvSafeCell(a.tag), fNum(a.val), fNum(a.val / calc.sau)]);
+  });
+  lines.push(['TOTAL AIDES', 'Socle + Env', fNum(calc.aidesTotal), fNum(calc.aidesTotal / calc.sau)]);
+
+  if (calc.type === 'plaine' && calc.cropDetails) {
+    lines.push([], ['4. MARGE BRUTE PAR CULTURE', 'Surface (ha)', 'Rdt (t/ha)', 'Produit + aides (EUR/ha)', 'Charges op (EUR/ha)', 'Marge brute (EUR/ha)']);
+    calc.cropDetails.forEach(c => {
+      lines.push([csvSafeCell(c.nom), fNum(c.ha), fNum(c.rdtHa), fNum(c.caHa + c.aideSpecHa), fNum(c.opHa), fNum(c.mbHa)]);
+    });
+  } else if (calc.type === 'bocage') {
+    lines.push([], ['4. DECOMPOSITION AUX 1000 LITRES', 'EUR / 1000 L']);
+    lines.push(['Prix lait paye', fNum(calc.pxLait)]);
+    lines.push(['Cout alimentaire achete', fNum(-calc.chargesAlim / calc.volKL)]);
+    lines.push(['EBE / 1000 L', fNum(calc.ebe / calc.volKL)]);
+    lines.push(['Disponible / 1000 L', fNum(calc.margeSecurite / calc.volKL)]);
+  }
+
+  lines.push([], ['5. STRESS-TESTS BANCAIRES (DSCR)', 'EBE S0 (EUR)', 'DSCR S0', 'EBE Sim (EUR)', 'DSCR Sim', 'Verdict']);
+  getChocs(calc.type).forEach(c => {
+    const r0 = evalStress(s0, 0, c), rU = evalStress(calc, STATE.radarCouv, c);
+    lines.push([csvSafeCell(c.nom), fNum(r0.ebe), fNum(r0.dscr), fNum(rU.ebe), fNum(rU.dscr), csvSafeCell(rU.label)]);
+  });
+
   return '\uFEFF' + lines.map(row => row.join(';')).join('\r\n');
+}
+
+function buildShareUrl(baseHref) {
+  const base = (baseHref || (window.location.origin + window.location.pathname)).split('?')[0];
+  const prof = STATE.farmProfiles[STATE.farm];
+  const q = new URLSearchParams();
+  q.set('farm', STATE.farm);
+  q.set('phase', STATE.phase);
+  q.set('assoc', String(prof.associes));
+  q.set('ann', String(Math.round(prof.annuites)));
+  q.set('prel', String(Math.round(prof.prelevements)));
+  q.set('start', String(Math.round(STATE.startCash)));
+  if (STATE.farm === 'plaine') {
+    q.set('sau', String(document.getElementById('p-sau').value));
+    q.set('leg', String(document.getElementById('p-leg').value));
+    q.set('rn', String(document.getElementById('p-azote').value));
+    q.set('rift', String(document.getElementById('p-ift').value));
+  } else {
+    q.set('sau', String(document.getElementById('b-sau').value));
+    q.set('lait', String(document.getElementById('b-lait').value));
+    q.set('haies', String(document.getElementById('b-haies').value));
+    q.set('soja', String(document.getElementById('b-soja').value));
+    q.set('rn', String(document.getElementById('b-azote').value));
+  }
+  if (STATE.invest.amount > 0) {
+    q.set('inv', String(Math.round(STATE.invest.amount)));
+    q.set('dur', String(STATE.invest.years));
+    q.set('subv', String(STATE.invest.subvPct));
+    if (STATE.invest.differe) q.set('diff', '1');
+  }
+  return `${base}?${q.toString()}`;
+}
+
+function copyShareLink() {
+  const url = buildShareUrl();
+  const btn = document.getElementById('pp-share');
+  const done = () => {
+    if (!btn) return;
+    const old = btn.textContent;
+    btn.textContent = 'Lien copié';
+    setTimeout(() => { btn.textContent = old; }, 2200);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(done).catch(done);
+  } else {
+    done();
+  }
 }
 
 function exportTreasuryCsv() {
@@ -2272,6 +2353,8 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-json').addEventListener('click', exportJSON);
   document.getElementById('pp-json').addEventListener('click', exportJSON);
   document.getElementById('btn-csv-excel').addEventListener('click', exportTreasuryCsv);
+  document.getElementById('pp-csv').addEventListener('click', exportTreasuryCsv);
+  document.getElementById('pp-share').addEventListener('click', copyShareLink);
   document.getElementById('btn-pdf').addEventListener('click', () => { switchView('passport'); setTimeout(() => window.print(), 140); });
   document.getElementById('pp-print').addEventListener('click', () => window.print());
 
@@ -2473,6 +2556,43 @@ window.addEventListener('DOMContentLoaded', () => {
   const params = new URLSearchParams(window.location.search);
   const f = params.get('farm');
   const v = params.get('view');
-  setFarm(f === 'bocage' ? 'bocage' : 'plaine');
+  const targetF = f === 'bocage' ? 'bocage' : 'plaine';
+  setFarm(targetF);
+
+  let fromShare = false;
+  if (params.has('assoc') || params.has('ann') || params.has('prel') || params.has('sau') || params.has('inv')) {
+    fromShare = true;
+    const p = STATE.farmProfiles[targetF];
+    if (params.has('assoc')) { p.associes = clampNum(params.get('assoc'), 1, 4, p.associes); document.getElementById('f-associes').value = p.associes; }
+    if (params.has('ann')) { p.annuites = clampNum(params.get('ann'), 15000, 120000, p.annuites); document.getElementById('f-annuites').value = p.annuites; }
+    if (params.has('prel')) { p.prelevements = clampNum(params.get('prel'), 18000, 96000, p.prelevements); document.getElementById('f-prelev').value = p.prelevements; }
+    if (params.has('start')) { STATE.startCash = clampNum(params.get('start'), 0, 60000, 15000); document.getElementById('t-start').value = STATE.startCash; }
+    if (targetF === 'plaine') {
+      if (params.has('sau')) document.getElementById('p-sau').value = clampNum(params.get('sau'), 60, 320, 160);
+      if (params.has('leg')) document.getElementById('p-leg').value = clampNum(params.get('leg'), 0, 25, 17.5);
+      if (params.has('rn')) document.getElementById('p-azote').value = clampNum(params.get('rn'), 0, 35, 25);
+      if (params.has('rift')) document.getElementById('p-ift').value = clampNum(params.get('rift'), 0, 40, 25);
+    } else {
+      if (params.has('sau')) document.getElementById('b-sau').value = clampNum(params.get('sau'), 50, 240, 120);
+      if (params.has('lait')) document.getElementById('b-lait').value = clampNum(params.get('lait'), 350, 1200, 680);
+      if (params.has('haies')) document.getElementById('b-haies').value = clampNum(params.get('haies'), 0, 18, 8);
+      if (params.has('soja')) document.getElementById('b-soja').value = clampNum(params.get('soja'), 0, 75, 60);
+      if (params.has('rn')) document.getElementById('b-azote').value = clampNum(params.get('rn'), 0, 45, 35);
+    }
+    if (params.has('inv')) {
+      STATE.invest.amount = clampNum(params.get('inv'), 0, 150000, 0);
+      STATE.invest.years = clampNum(params.get('dur'), 5, 12, 7);
+      STATE.invest.subvPct = clampNum(params.get('subv'), 0, 50, 0);
+      STATE.invest.differe = params.get('diff') === '1';
+      document.getElementById('inv-montant').value = STATE.invest.amount;
+      document.getElementById('inv-diff').checked = STATE.invest.differe;
+      document.querySelectorAll('#inv-dur-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.dur) === STATE.invest.years));
+      document.querySelectorAll('#inv-subv-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.subv) === STATE.invest.subvPct));
+    }
+    if (params.get('phase') === 'an4_plus') setPhase('an4_plus');
+    STATE.isCustomized = true;
+    recalcAll();
+  }
   if (v && VIEW_NAMES[v]) switchView(v);
+  else if (fromShare) switchView('overview');
 });

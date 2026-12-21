@@ -619,9 +619,13 @@
         <section id="view-passport" class="view" aria-label="Passeport Transition Bankable">
           <div class="pp-bar">
             <span style="font-size:0.86rem;color:var(--ink-3);font-weight:500;">Aperçu A4 (2 pages), export volontaire vers votre banque ou centre de gestion</span>
-            <div class="pp-bar-actions">
-              <button type="button" class="btn btn-sec" id="pp-json">Exporter JSON</button>
-              <button type="button" class="btn btn-primary" id="pp-print">Imprimer / PDF (A4)</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn btn-sec" id="pp-share" title="Copier un lien contenant vos paramètres chiffrés (sans nom ni commune)">Copier le lien</button>
+              <button type="button" class="btn btn-sec" id="pp-csv">Excel (.csv)</button>
+              <div class="pp-bar-actions">
+                <button type="button" class="btn btn-sec" id="pp-json">Exporter JSON</button>
+                <button type="button" class="btn btn-primary" id="pp-print">Imprimer / PDF (A4)</button>
+              </div>
             </div>
           </div>
           <div class="pp-sheet" id="pp-sheet"></div>
