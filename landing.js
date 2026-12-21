@@ -76,12 +76,19 @@ document.addEventListener('DOMContentLoaded', () => {
   let hFarm = 'plaine';
   let hPh = 'an13';
 
+  function syncSegAria() {
+    document.querySelectorAll('.seg button').forEach(b => {
+      b.setAttribute('aria-pressed', b.classList.contains('active') ? 'true' : 'false');
+    });
+  }
+
   function renderHero() {
     const d = HERO[hFarm][hPh];
     document.getElementById('hp-plaine').classList.toggle('active', hFarm === 'plaine');
     document.getElementById('hp-bocage').classList.toggle('active', hFarm === 'bocage');
     document.getElementById('hp-an13').classList.toggle('active', hPh === 'an13');
     document.getElementById('hp-an4').classList.toggle('active', hPh === 'an4');
+    syncSegAria();
     document.getElementById('hp-ebe').textContent = d.ebe;
     document.getElementById('hp-net').textContent = d.net;
     document.getElementById('hp-pm-lbl').textContent = d.pmLbl;
@@ -157,6 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderCmp(ph) {
     document.getElementById('cmp-an13').classList.toggle('active', ph === 'an13');
     document.getElementById('cmp-an4').classList.toggle('active', ph === 'an4');
+    syncSegAria();
     document.getElementById('cmp-tbody').innerHTML = CMP[ph].map(r => `
       <tr>
         <td><strong>${r[0]}</strong></td>
@@ -251,6 +259,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function setBilling(mode) {
     document.getElementById('bill-m').classList.toggle('active', mode === 'm');
     document.getElementById('bill-y').classList.toggle('active', mode === 'y');
+    syncSegAria();
     if (mode === 'y') {
       document.getElementById('px-pro').innerHTML = '54 € <small>HT / mois</small>';
       document.getElementById('px-pro-sub').textContent = 'Facturé 649 € HT / an (-8 %), 6 mois gratuits en pilote';

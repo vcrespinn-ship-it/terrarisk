@@ -81,7 +81,7 @@ const STATE = {
   radarPrixPlaine: 213,
   radarPrixBocage: 460,
   startCash: 15000,
-  invest: { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0 },
+  invest: { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0, sharePct: 100 },
   fiscMode: 'std',
   snapshot: null,
   chocPreset: 'base',
@@ -110,6 +110,7 @@ function escHtml(str) {
 }
 
 function clampNum(val, min, max, fallback) {
+  if (val === null || val === undefined || val === '') return fallback;
   const n = Number(val);
   if (!Number.isFinite(n)) return fallback;
   return Math.max(min, Math.min(max, n));
@@ -234,20 +235,22 @@ function calcFiscalBonus(beneficeImposable, nbAssocies) {
   };
 }
 
-/* ---------- EMPRUNT INVESTISSEMENT (FORMULE ACTUARIELLE EXACTE + NAI) ---------- */
-function calcLoanSchedule(amountHT, ratePct, years, pretVertOn, differe24, phase, subvPct = 0) {
+/* ---------- EMPRUNT INVESTISSEMENT (FORMULE ACTUARIELLE EXACTE + NAI + CUMA/COPRO) ---------- */
+function calcLoanSchedule(amountHT, ratePct, years, pretVertOn, differe24, phase, subvPct = 0, sharePct = 100) {
   const gross = Math.max(0, Number(amountHT) || 0);
+  const shPct = [25, 50, 100].includes(Number(sharePct)) ? Number(sharePct) : 100;
+  const myShareHT = Math.round(gross * (shPct / 100));
   const sPct = Math.max(0, Math.min(50, Number(subvPct) || 0));
-  const subvAmt = Math.round(gross * (sPct / 100));
-  const C = Math.max(0, gross - subvAmt);
+  const subvAmt = Math.round(myShareHT * (sPct / 100));
+  const C = Math.max(0, myShareHT - subvAmt);
   const n = Math.max(3, Math.min(15, Math.round(years || 7)));
   const rStd = Math.max(0.005, (Number(ratePct) || 4.1) / 100);
   const rAct = pretVertOn ? Math.max(0.005, rStd - (REF.pac.bonifPretPct / 100)) : rStd;
   if (gross <= 0 || C <= 0) {
     return {
-      amount: gross, borrowed: C, subvPct: sPct, subvAmt, years: n, rateStd: rStd * 100, rateAct: rAct * 100, differe: !!differe24,
+      amount: gross, sharePct: shPct, myShareHT, borrowed: C, subvPct: sPct, subvAmt, years: n, rateStd: rStd * 100, rateAct: rAct * 100, differe: !!differe24,
       annStd: 0, annVertNoDiff: 0, annAn12: 0, annApresDiff: 0, annActive: 0,
-      econPretVertTotal: 0, coutInteretsActive: 0
+      econPretVertTotal: 0, coutInteretsActive: 0, schedule: []
     };
   }
   const pmt = (cap, r, dur) => cap * r / (1 - Math.pow(1 + r, -dur));
@@ -257,12 +260,35 @@ function calcLoanSchedule(amountHT, ratePct, years, pretVertOn, differe24, phase
   const annAn12 = useDiff ? C * rAct : annVertNoDiff;
   const annApresDiff = useDiff ? pmt(C, rAct, n - 2) : annVertNoDiff;
   const annActive = (useDiff && phase === 'an1_3') ? annAn12 : annApresDiff;
-  const totalPayActive = useDiff ? (2 * annAn12 + (n - 2) * annApresDiff) : (annVertNoDiff * n);
+
+  const schedule = [];
+  let bal = C;
+  let totalInterest = 0;
+  for (let y = 1; y <= n; y++) {
+    const startBal = bal;
+    const interest = startBal * rAct;
+    let principal = 0;
+    let payment = interest;
+    if (useDiff && y <= 2) {
+      principal = 0;
+      payment = interest;
+    } else if (y === n) {
+      principal = startBal;
+      payment = interest + principal;
+    } else {
+      payment = useDiff ? annApresDiff : annVertNoDiff;
+      principal = Math.max(0, payment - interest);
+    }
+    bal = Math.max(0, startBal - principal);
+    totalInterest += interest;
+    schedule.push({ year: y, startBal, interest, principal, payment, endBal: bal });
+  }
+
   const econPretVertTotal = Math.max(0, (annStd * n) - (annVertNoDiff * n));
   return {
-    amount: gross, borrowed: C, subvPct: sPct, subvAmt, years: n, rateStd: rStd * 100, rateAct: rAct * 100, differe: useDiff,
+    amount: gross, sharePct: shPct, myShareHT, borrowed: C, subvPct: sPct, subvAmt, years: n, rateStd: rStd * 100, rateAct: rAct * 100, differe: useDiff,
     annStd, annVertNoDiff, annAn12, annApresDiff, annActive,
-    econPretVertTotal, coutInteretsActive: Math.max(0, totalPayActive - C)
+    econPretVertTotal, coutInteretsActive: totalInterest, schedule
   };
 }
 
@@ -400,8 +426,8 @@ function calcPlaine(inp, phase) {
   const encoursVert = 150000 * (sau / 160);
   const econPretVert = inp.pret ? encoursVert * (REF.pac.bonifPretPct / 100) : 0;
   const econDiffere = (inp.differe && phase === 'an1_3') ? Math.round(encoursVert * 0.11) : 0;
-  const invCfg = inp.invest || { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0 };
-  const invLoan = calcLoanSchedule(invCfg.amount, invCfg.rate, invCfg.years, inp.pret, invCfg.differe, phase, invCfg.subvPct);
+  const invCfg = inp.invest || { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0, sharePct: 100 };
+  const invLoan = calcLoanSchedule(invCfg.amount, invCfg.rate, invCfg.years, inp.pret, invCfg.differe, phase, invCfg.subvPct, invCfg.sharePct);
   const annuitesBrutes = inp.annuites;
   const annuitesNettes = Math.max(6000, annuitesBrutes - econPretVert - econDiffere) + invLoan.annActive;
   const prelevements = inp.prelevements;
@@ -419,6 +445,20 @@ function calcPlaine(inp, phase) {
   const resultatCourantEst = Math.max(0, ebe - amortEst - annuitesNettes * 0.22);
   const dep = calcDep2026(resultatCourantEst, assoc);
 
+  // Vérification grille officielle Écorégime PAC (voie Pratiques agricoles sur Terres Arables)
+  const ptsCerHiv = ((asso.ble + asso.orge) / sau) >= 0.10 ? 1 : 0;
+  const ptsCerPri = (asso.mais / sau) >= 0.10 ? 1 : 0;
+  const ptsOleoHiv = (asso.colza / sau) >= 0.07 ? 1 : 0;
+  const ptsBlocGc = Math.min(4, ptsCerHiv + ptsCerPri + ptsOleoHiv);
+  const pLeg = haLeg / sau;
+  const ptsLeg = pLeg >= 0.10 ? 3 : ((pLeg >= 0.05 || haLeg > 5) ? 2 : 0);
+  const ecoPts = ptsBlocGc + ptsLeg;
+  const ecoNiveau = ecoPts >= 5 ? 'sup' : (ecoPts >= 4 ? 'base' : 'none');
+  const ecoCheck = { pts: ecoPts, ptsBlocGc, ptsLeg, niveau: ecoNiveau, pLegPct: pLeg * 100 };
+  const arbEco = (inp.ecoSup && ecoPts < 5)
+    ? `<strong>Écorégime voie Pratiques (${ecoPts} pts/5) :</strong> cet assolement n'atteint pas les 5 points requis tout seul. Porter les légumineuses à 5 % minimum ou valider par la voie HVE / IAE.`
+    : null;
+
   const rotation = roundToSum([
     { nom: 'Blé tendre', ha: asso.ble, col: '#10253A' },
     { nom: 'Colza', ha: asso.colza, col: '#B57B1C' },
@@ -435,7 +475,7 @@ function calcPlaine(inp, phase) {
     nTotal, nBaissePct: nRef > 0 ? ((nRef - nTotal) / nRef) * 100 : 0,
     iftBaissePct: iftRef > 0 ? ((iftRef - iftTot) / iftRef) * 100 : 0,
     co2Total, bonusOverridden: false, rotation, couvertsHa,
-    arbitrages: [arbCarbone].filter(Boolean),
+    arbitrages: [arbCarbone, arbEco].filter(Boolean),
     aidesDetail: [
       { nom: 'DPB (socle PAC)', val: dpb, tag: 'PAC Socle' },
       { nom: 'Paiement redistributif', val: redist, tag: `${assoc} assoc.` },
@@ -445,7 +485,7 @@ function calcPlaine(inp, phase) {
       { nom: 'Prime filière bas-carbone', val: filiere, tag: 'Filière' },
       { nom: 'Label Bas-Carbone sols', val: lbc, tag: 'Carbone' }
     ],
-    dep, resultatCourantEst, encoursVert, tBle, tColza, invLoan, rdtBleBase, pxBleBase, pxAzoteKg, cropDetails
+    dep, resultatCourantEst, encoursVert, tBle, tColza, invLoan, rdtBleBase, pxBleBase, pxAzoteKg, cropDetails, ecoCheck
   };
 }
 
@@ -563,8 +603,8 @@ function calcBocage(inp, phase) {
   const encoursVert = 150000 * scaleLait;
   const econPretVert = inp.pret ? encoursVert * (REF.pac.bonifPretPct / 100) : 0;
   const econDiffere = (inp.differe && phase === 'an1_3') ? Math.round(encoursVert * 0.11) : 0;
-  const invCfg = inp.invest || { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0 };
-  const invLoan = calcLoanSchedule(invCfg.amount, invCfg.rate, invCfg.years, inp.pret, invCfg.differe, phase, invCfg.subvPct);
+  const invCfg = inp.invest || { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0, sharePct: 100 };
+  const invLoan = calcLoanSchedule(invCfg.amount, invCfg.rate, invCfg.years, inp.pret, invCfg.differe, phase, invCfg.subvPct, invCfg.sharePct);
   const annuitesBrutes = inp.annuites;
   const annuitesNettes = Math.max(6000, annuitesBrutes - econPretVert - econDiffere) + invLoan.annActive;
   const prelevements = inp.prelevements;
@@ -585,6 +625,19 @@ function calcBocage(inp, phase) {
   const haPrairies = Math.round(sau * 0.50);
   const haMaisEns = Math.round(sau * 0.23);
   const haCerInt = Math.max(0, sau - haPrairies - haMaisEns - haLegFourr);
+
+  // Chargement UGB/ha SFP et pression azote organique Directive Nitrates (CORPEN 4-7 mois pâturage, > 8 000 L + génisses 30 %)
+  const nbVL = inp.laitKL / 8.5;
+  const ugbTotal = nbVL * 1.525;
+  const sfpHa = Math.max(1, haPrairies + haMaisEns + haLegFourr);
+  const chargementUgbSfp = ugbTotal / sfpHa;
+  const nOrgHaSau = (nbVL * 139.35) / Math.max(1, sau);
+  const nitStatut = nOrgHaSau > 170 ? 'danger' : ((nOrgHaSau > 145 || chargementUgbSfp > 1.75) ? 'warn' : 'ok');
+  const nitCheck = { nbVL: Math.round(nbVL), ugbTotal, sfpHa, chargementUgbSfp, nOrgHaSau, statut: nitStatut };
+  const arbNitrates = nOrgHaSau > 170
+    ? `<strong>Plafond Directive Nitrates dépassé (${Math.round(nOrgHaSau)} kg N org./ha) :</strong> le seuil réglementaire est fixé à 170 kg N/ha SAU. Prévoir un plan d'épandage externe ou ajuster le chargement.`
+    : null;
+
   const rotation = [
     { nom: 'Prairies permanentes', ha: haPrairies, col: '#10253A' },
     { nom: 'Maïs ensilage', ha: haMaisEns, col: '#B57B1C' },
@@ -600,7 +653,7 @@ function calcBocage(inp, phase) {
     margeSecurite, tauxEndettement, dscr, pmApres, coussinLaitEur, unitePM: '€/1 000 L',
     sojaEviteT, nBaissePct: inp.redN, haiesKm: inp.haiesKm,
     co2Total, bonusOverridden, rotation,
-    arbitrages: [arbHaies, arbCarbone].filter(Boolean),
+    arbitrages: [arbHaies, arbCarbone, arbNitrates].filter(Boolean),
     aidesDetail: [
       { nom: 'DPB (socle PAC)', val: dpb, tag: 'PAC Socle' },
       { nom: 'Paiement redistributif', val: redist, tag: `${assoc} assoc.` },
@@ -614,7 +667,7 @@ function calcBocage(inp, phase) {
     dep, resultatCourantEst, encoursVert,
     sojaRestantT: Math.max(0, sojaBaseT - sojaEviteT),
     nRestantKg: nBaseKg * (1 - inp.redN / 100),
-    invLoan, pxSoja, pxAzoteKg
+    invLoan, pxSoja, pxAzoteKg, nitCheck
   };
 }
 
@@ -1046,6 +1099,23 @@ function renderRotation(calc) {
   document.getElementById('rot-legend').innerHTML = calc.rotation.map(r =>
     `<span class="rot-item"><i class="rot-dot" style="background:${r.col};"></i>${escHtml(r.nom)} <strong>${r.ha} ha</strong> (${Math.round((r.ha / total) * 100)} %)</span>`
   ).join('');
+  const regEl = document.getElementById('rot-reg');
+  if (regEl) {
+    if (calc.type === 'plaine' && calc.ecoCheck) {
+      const ec = calc.ecoCheck;
+      const cls = ec.pts >= 5 ? 'ok' : (ec.pts >= 4 ? 'warn' : 'warn');
+      const txt = ec.pts >= 5
+        ? `<strong>Écorégime PAC voie Pratiques (${ec.pts} pts / 5) :</strong> niveau supérieur (63,39 €/ha) qualifié directement par la diversification de l'assolement.`
+        : `<strong>Écorégime PAC voie Pratiques (${ec.pts} pts / 5) :</strong> seuil supérieur non atteint seul, ajouter au moins 5 % de légumineuses ou passer par la voie HVE / IAE.`;
+      regEl.innerHTML = noticeHtml(cls, txt);
+    } else if (calc.type === 'bocage' && calc.nitCheck) {
+      const nc = calc.nitCheck;
+      const txt = nc.statut === 'danger'
+        ? `<strong>Directive Nitrates (${Math.round(nc.nOrgHaSau)} kg N org./ha SAU) :</strong> plafond 170 kg N/ha dépassé (${nc.nbVL} VL, chargement ${fmtDec(nc.chargementUgbSfp, 2)} UGB/ha SFP). Plan d'épandage requis.`
+        : `<strong>Chargement et Nitrates :</strong> ${fmtDec(nc.chargementUgbSfp, 2)} UGB/ha SFP (${nc.nbVL} VL et suite), pression organique estimée à <strong>${Math.round(nc.nOrgHaSau)} kg N/ha SAU</strong> (plafond réglementaire 170).`;
+      regEl.innerHTML = noticeHtml(nc.statut, txt);
+    }
+  }
 }
 
 /* ---------- COURBE MARCHÉS ---------- */
@@ -1394,20 +1464,24 @@ function renderInvestmentAndSensitivity(calc) {
 
   const invStrip = document.getElementById('inv-strip');
   const invNote = document.getElementById('inv-note');
+  const schedDetails = document.getElementById('inv-sched-details');
+  const schedTbl = document.getElementById('inv-sched-tbl');
   if (invStrip) {
     if (inv.amount <= 0) {
       invStrip.innerHTML = `
         <div class="fin-box"><span>Nouvelle annuité</span><strong>0 € / an</strong><small>Déplacez le curseur pour tester un projet (semoir, bâtiment, haies)</small></div>
-        <div class="fin-box"><span>Subvention et Prêt Vert</span><strong>0 €</strong><small>Aide NAI / FranceAgriMer ${inv.subvPct} %, taux ${fmtDec(inv.rateAct, 1)} %</small></div>
+        <div class="fin-box"><span>Subvention et Prêt Vert</span><strong>0 €</strong><small>Quote-part ${inv.sharePct} %, aide NAI ${inv.subvPct} %, taux ${fmtDec(inv.rateAct, 1)} %</small></div>
         <div class="fin-box"><span>Endettement après projet</span><strong class="${calc.tauxEndettement < 50 ? 'ok' : (calc.tauxEndettement <= 65 ? 'warn' : 'neg')}">${fmtDec(calc.tauxEndettement, 1)} %</strong><small>Annuités totales ${fmtEur(calc.annuitesNettes)} / an</small></div>
       `;
       if (invNote) invNote.innerHTML = '';
+      if (schedDetails) schedDetails.style.display = 'none';
     } else {
       const debtCls = calc.tauxEndettement < 50 ? 'ok' : (calc.tauxEndettement <= 65 ? 'warn' : 'neg');
       const unitTxt = calc.type === 'plaine' ? `${fmtEur(inv.annActive / calc.sau)}/ha` : `${fmtDec(inv.annActive / calc.volKL, 1)} €/kL`;
+      const shareTag = inv.sharePct < 100 ? `Quote-part ${inv.sharePct} % (${fmtEur(inv.myShareHT)} HT) | ` : '';
       const diffTxt = inv.differe
-        ? `An 1-2 intérêts seuls (${fmtEur(inv.annAn12)}), puis ${fmtEur(inv.annApresDiff)}/an`
-        : `${unitTxt} sur ${inv.years} ans (${fmtEur(inv.borrowed)} empruntés à ${fmtDec(inv.rateAct, 1)} %)`;
+        ? `${shareTag}An 1-2 intérêts seuls (${fmtEur(inv.annAn12)}), puis ${fmtEur(inv.annApresDiff)}/an`
+        : `${shareTag}${unitTxt} sur ${inv.years} ans (${fmtEur(inv.borrowed)} empruntés à ${fmtDec(inv.rateAct, 1)} %)`;
       invStrip.innerHTML = `
         <div class="fin-box"><span>Nouvelle annuité intégrée</span><strong>+${fmtEur(inv.annActive)} / an</strong><small>${diffTxt}</small></div>
         <div class="fin-box"><span>Subvention + Prêt Vert</span><strong class="ok">${fmtEur(inv.subvAmt + inv.econPretVertTotal)}</strong><small>${inv.subvAmt > 0 ? `Subv. ${fmtEur(inv.subvAmt)} (${inv.subvPct} %) + Prêt Vert ${fmtEur(inv.econPretVertTotal)}` : `Économie Prêt Vert ${fmtEur(inv.econPretVertTotal)} sur ${inv.years} ans`}</small></div>
@@ -1417,6 +1491,33 @@ function renderInvestmentAndSensitivity(calc) {
         invNote.innerHTML = inv.subvAmt > 0
           ? noticeHtml('warn', `<strong>Préfinancement à anticiper :</strong> les aides NAI Normandie / FranceAgriMer (${fmtEur(inv.subvAmt)}) sont versées après facture acquittée. Prévoir un crédit relais court terme et déposer la demande avant toute signature de devis.`)
           : '';
+      }
+      if (schedDetails && schedTbl && inv.schedule && inv.schedule.length) {
+        schedDetails.style.display = 'block';
+        const totPay = inv.borrowed + inv.coutInteretsActive;
+        schedTbl.innerHTML = `
+          <table>
+            <thead><tr><th>Année</th><th class="r">Capital début</th><th class="r">Intérêts (${fmtDec(inv.rateAct, 1)} %)</th><th class="r">Capital remb.</th><th class="r">Annuité</th><th class="r">Restant dû</th></tr></thead>
+            <tbody>
+              ${inv.schedule.map(r => `<tr>
+                <td><strong>An ${r.year}</strong>${inv.differe && r.year <= 2 ? ' (différé)' : ''}</td>
+                <td class="r">${fmtEur(r.startBal)}</td>
+                <td class="r">${fmtEur(r.interest)}</td>
+                <td class="r">${fmtEur(r.principal)}</td>
+                <td class="r"><strong>${fmtEur(r.payment)}</strong></td>
+                <td class="r">${fmtEur(r.endBal)}</td>
+              </tr>`).join('')}
+              <tr class="hl">
+                <td>Total (${inv.years} ans)</td>
+                <td class="r">-</td>
+                <td class="r">${fmtEur(inv.coutInteretsActive)}</td>
+                <td class="r">${fmtEur(inv.borrowed)}</td>
+                <td class="r">${fmtEur(totPay)}</td>
+                <td class="r">0 €</td>
+              </tr>
+            </tbody>
+          </table>
+        `;
       }
     }
   }
@@ -1581,19 +1682,19 @@ function renderPassport(calc, s0, sc, cf) {
       <h3>4. Trésorerie 12 mois, financement vert et protections</h3>
       <div class="fin-strip" style="margin-bottom:0;">
         <div class="fin-box"><span>Creux BFR (${cf.minMonth})</span><strong>${fmtEur(cf.minBal)}</strong><small>Crédit campagne estimé : ${fmtEur(cf.picBfr)}</small></div>
-        <div class="fin-box"><span>Prêt vert (-0,60 pt)</span><strong class="ok">${fmtEur(fin.bonif5y + calc.invLoan.econPretVertTotal)}</strong><small>${calc.invLoan.amount > 0 ? `Inclut projet ${fmtEur(calc.invLoan.amount)} sur ${calc.invLoan.years} ans` : (calc.mrcActif ? `MRC active (net ${fmtEur(calc.mrcNet)}/an)` : 'MRC non activée')}</small></div>
+        <div class="fin-box"><span>Prêt vert (-0,60 pt)</span><strong class="ok">${fmtEur(fin.bonif5y + calc.invLoan.econPretVertTotal)}</strong><small>${calc.invLoan.amount > 0 ? `Projet ${fmtEur(calc.invLoan.myShareHT)}${calc.invLoan.sharePct < 100 ? ` (${calc.invLoan.sharePct} %)` : ''} sur ${calc.invLoan.years} ans` : (calc.mrcActif ? `MRC active (net ${fmtEur(calc.mrcNet)}/an)` : 'MRC non activée')}</small></div>
         <div class="fin-box"><span>Plafond DEP annuel</span><strong>${fmtEur(calc.dep.plafond)}</strong><small>Économie fiscale/MSA est. ${fmtEur(calc.dep.econFiscSoc)}</small></div>
       </div>
       <div class="pp-chart">${renderPassportCashSvg(cf, cf0)}</div>
     </div>
 
     <div class="pp-sec">
-      <h3>5. Bilan environnemental mesurable</h3>
+      <h3>5. Bilan environnemental et conformité réglementaire</h3>
       <p style="font-size:0.88rem;color:var(--ink-2);margin:0;">
         Carbone évité ou stocké : <strong>${fmtDec(calc.co2Total)} tCO₂eq/an</strong>.
         ${calc.type === 'plaine'
-          ? `Réduction d'azote minéral de <strong>-${Math.round(calc.nBaissePct)} %</strong> et baisse d'IFT de <strong>-${Math.round(calc.iftBaissePct)} %</strong>, avec ${Math.round(calc.couvertsHa)} ha de couverts.`
-          : `Substitution de <strong>-${fmtDec(calc.sojaEviteT)} t de soja/an</strong>, baisse d'azote de <strong>-${Math.round(calc.nBaissePct)} %</strong> et entretien durable de <strong>${calc.haiesKm} km de haies</strong>.`}
+          ? `Réduction d'azote minéral de <strong>-${Math.round(calc.nBaissePct)} %</strong> et baisse d'IFT de <strong>-${Math.round(calc.iftBaissePct)} %</strong>, avec ${Math.round(calc.couvertsHa)} ha de couverts. Score Écorégime voie Pratiques : <strong>${calc.ecoCheck.pts} pts / 5</strong>.`
+          : `Substitution de <strong>-${fmtDec(calc.sojaEviteT)} t de soja/an</strong>, baisse d'azote de <strong>-${Math.round(calc.nBaissePct)} %</strong> et entretien de <strong>${calc.haiesKm} km de haies</strong>. Chargement <strong>${fmtDec(calc.nitCheck.chargementUgbSfp, 2)} UGB/ha SFP</strong>, pression organique <strong>${Math.round(calc.nitCheck.nOrgHaSau)} kg N/ha SAU</strong> (plafond Nitrates 170).`}
       </p>
     </div>
 
@@ -1832,7 +1933,14 @@ function recalcAll() {
   renderInvestmentAndSensitivity(calc);
   renderPassport(calc, s0, sc, cf);
   paintSliders();
+  syncSegAria();
   if (STATE.isCustomized) saveLocalState();
+}
+
+function syncSegAria() {
+  document.querySelectorAll('.seg button').forEach(b => {
+    b.setAttribute('aria-pressed', b.classList.contains('active') ? 'true' : 'false');
+  });
 }
 
 /* ---------- NAVIGATION, PRESETS, IMPORT/EXPORT ---------- */
@@ -1959,12 +2067,14 @@ function applyPreset(p) {
 function setMarket(k) {
   STATE.marketSeries = k;
   document.querySelectorAll('#mkt-seg button').forEach(b => b.classList.toggle('active', b.dataset.mkt === k));
+  syncSegAria();
   if (STATE.lastCalc) renderMarketChart(STATE.lastCalc);
 }
 
 function selectChoc(id, silent = false) {
   STATE.chocPreset = id;
   document.querySelectorAll('#choc-seg button').forEach(b => b.classList.toggle('active', b.dataset.choc === id));
+  syncSegAria();
   const c = getChocs(STATE.farm).find(x => x.id === id) || getChocs(STATE.farm)[0];
   STATE.stressPrix = Math.round(c.dPrix * 100);
   STATE.stressRdt = Math.round(c.dRdt * 100);
@@ -2011,9 +2121,19 @@ function buildTreasuryCsv(calc, cf, prof) {
     ['Point bas tresorerie (' + cf.minMonth + ')', fNum(cf.minBal)],
     ['Credit campagne estime', fNum(cf.picBfr)]
   ];
-  if (calc.invLoan && calc.invLoan.amount > 0) {
+  if (calc.type === 'plaine' && calc.ecoCheck) {
+    lines.push(['Score Ecoregime voie Pratiques (sur 5 pts)', String(calc.ecoCheck.pts)]);
+  } else if (calc.type === 'bocage' && calc.nitCheck) {
     lines.push(
-      ['Projet investissement HT', fNum(calc.invLoan.amount)],
+      ['Chargement apparent (UGB / ha SFP)', fNum(calc.nitCheck.chargementUgbSfp)],
+      ['Azote organique Directive Nitrates (kg N / ha SAU, seuil 170)', fNum(calc.nitCheck.nOrgHaSau)]
+    );
+  }
+  if (calc.invLoan && calc.invLoan.amount > 0) {
+    const modeLabel = calc.invLoan.sharePct === 25 ? 'CUMA 25 %' : (calc.invLoan.sharePct === 50 ? 'Copropriete 50 %' : 'Individuel 100 %');
+    lines.push(
+      ['Projet investissement HT total', fNum(calc.invLoan.amount)],
+      ['Mode acquisition (' + modeLabel + ') - Quote-part HT', fNum(calc.invLoan.myShareHT)],
       ['Subvention NAI / FranceAgriMer (' + calc.invLoan.subvPct + ' %)', fNum(calc.invLoan.subvAmt)],
       ['Capital emprunte projet', fNum(calc.invLoan.borrowed)],
       ['Nouvelle annuite integree', fNum(calc.invLoan.annActive)]
@@ -2053,6 +2173,14 @@ function buildTreasuryCsv(calc, cf, prof) {
     lines.push([csvSafeCell(c.nom), fNum(r0.ebe), fNum(r0.dscr), fNum(rU.ebe), fNum(rU.dscr), csvSafeCell(rU.label)]);
   });
 
+  if (calc.invLoan && calc.invLoan.amount > 0 && calc.invLoan.schedule && calc.invLoan.schedule.length) {
+    lines.push([], ['6. ECHEANCIER EMPRUNT INVESTISSEMENT', 'Capital debut (EUR)', 'Interets (EUR)', 'Capital rembourse (EUR)', 'Annuite (EUR)', 'Restant du (EUR)']);
+    calc.invLoan.schedule.forEach(r => {
+      lines.push(['An ' + r.year, fNum(r.startBal), fNum(r.interest), fNum(r.principal), fNum(r.payment), fNum(r.endBal)]);
+    });
+    lines.push(['TOTAL', '-', fNum(calc.invLoan.coutInteretsActive), fNum(calc.invLoan.borrowed), fNum(calc.invLoan.borrowed + calc.invLoan.coutInteretsActive), '0,00']);
+  }
+
   return '\uFEFF' + lines.map(row => row.join(';')).join('\r\n');
 }
 
@@ -2082,8 +2210,10 @@ function buildShareUrl(baseHref) {
     q.set('inv', String(Math.round(STATE.invest.amount)));
     q.set('dur', String(STATE.invest.years));
     q.set('subv', String(STATE.invest.subvPct));
+    if (STATE.invest.sharePct !== 100) q.set('share', String(STATE.invest.sharePct));
     if (STATE.invest.differe) q.set('diff', '1');
   }
+  if (STATE.fiscMode !== 'std') q.set('fisc', STATE.fiscMode);
   return `${base}?${q.toString()}`;
 }
 
@@ -2114,15 +2244,23 @@ function exportTreasuryCsv() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function exportJSON() {
-  const payload = {
+function buildExportPayload() {
+  return {
     export_date: new Date().toISOString(),
     format: 'TerraRisk Portabilité JSON',
     exploitation: STATE.farmProfiles[STATE.farm],
-    mode: STATE.farm, horizon: STATE.phase, couverture_pct: STATE.radarCouv,
+    mode: STATE.farm,
+    horizon: STATE.phase,
+    couverture_pct: STATE.radarCouv,
+    start_cash: STATE.startCash,
+    fisc_mode: STATE.fiscMode,
     inputs: STATE.farm === 'plaine' ? readPlaineInputs() : readBocageInputs(),
     simulation: STATE.lastCalc, score: STATE.lastScore, tresorerie_12m: STATE.lastCash
   };
+}
+
+function exportJSON() {
+  const payload = buildExportPayload();
   const a = document.createElement('a');
   const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
   a.href = url;
@@ -2188,6 +2326,90 @@ function parseTelepacCsv(text, fileName, profileOverride) {
   showImportFeedback(`<strong>Import CSV réussi (${escHtml(fileName)}) :</strong> ${count} îlots lus, ${Math.round(totalHa)} ha (${Math.round(legHa)} ha légumineuses/méteils${haiesKm > 0 ? `, ${fmtDec(haiesKm)} km haies` : ''}).`, 'ok');
 }
 
+function applyImportedJson(d) {
+  if (!d || (d.mode !== 'bocage' && d.mode !== 'plaine')) return false;
+  setFarm(d.mode);
+  if (d.exploitation && typeof d.exploitation === 'object') {
+    const def = DEFAULT_PROFILES[d.mode];
+    const nom = String(d.exploitation.nom || def.nom).slice(0, 60);
+    const commune = String(d.exploitation.commune || def.commune).slice(0, 45);
+    const associes = clampNum(d.exploitation.associes, 1, 4, def.associes);
+    const annuites = clampNum(d.exploitation.annuites, 15000, 120000, def.annuites);
+    const prelevements = clampNum(d.exploitation.prelevements, 18000, 96000, def.prelevements);
+    STATE.farmProfiles[d.mode] = { nom, commune, associes, annuites, prelevements };
+    document.getElementById('f-nom').value = nom;
+    document.getElementById('f-commune').value = commune;
+    document.getElementById('f-associes').value = associes;
+    document.getElementById('f-annuites').value = annuites;
+    document.getElementById('f-prelev').value = prelevements;
+  }
+  const scVal = d.start_cash ?? (d.tresorerie_12m && d.tresorerie_12m.startCash);
+  if (scVal !== undefined) {
+    STATE.startCash = clampNum(scVal, 0, 60000, 15000);
+    document.getElementById('t-start').value = STATE.startCash;
+  }
+  if (d.couverture_pct !== undefined) {
+    STATE.radarCouv = clampNum(d.couverture_pct, 0, 80, d.mode === 'plaine' ? 60 : 50);
+    document.getElementById('r-couv').value = STATE.radarCouv;
+    document.getElementById('v-r-couv').textContent = `${STATE.radarCouv} %`;
+  }
+  if (['std', 'ja', 'cert'].includes(d.fisc_mode)) {
+    STATE.fiscMode = d.fisc_mode;
+    document.querySelectorAll('#fisc-seg button').forEach(x => x.classList.toggle('active', x.dataset.fisc === STATE.fiscMode));
+  }
+  if (d.inputs && typeof d.inputs === 'object') {
+    const i = d.inputs;
+    if (d.mode === 'plaine') {
+      document.getElementById('p-sau').value = clampNum(i.sau, 60, 320, 160);
+      document.getElementById('p-leg').value = clampNum(i.legPct, 0, 25, 17.5);
+      document.getElementById('p-azote').value = clampNum(i.redN, 0, 35, 25);
+      document.getElementById('p-ift').value = clampNum(i.redIft, 0, 40, 25);
+      if (i.rdtBle !== undefined) document.getElementById('p-rdt-ble').value = clampNum(i.rdtBle, 6.0, 11.0, 8.5);
+      if (i.pxBle !== undefined) document.getElementById('p-px-ble').value = clampNum(i.pxBle, 160, 280, 205);
+      if (i.pxAzoteKg !== undefined) document.getElementById('p-px-n').value = clampNum(i.pxAzoteKg, 1.0, 2.5, 1.55);
+      [['p-eco', 'ecoSup'], ['p-pse', 'pse'], ['p-filiere', 'filiere'], ['p-lbc', 'lbc'], ['p-mrc', 'mrc'], ['p-pret', 'pret'], ['p-diff', 'differe']].forEach(([elId, key]) => {
+        if (typeof i[key] === 'boolean') document.getElementById(elId).checked = i[key];
+      });
+    } else {
+      document.getElementById('b-sau').value = clampNum(i.sau, 50, 240, 120);
+      document.getElementById('b-lait').value = clampNum(i.laitKL, 350, 1200, 680);
+      document.getElementById('b-haies').value = clampNum(i.haiesKm, 0, 18, 8);
+      document.getElementById('b-soja').value = clampNum(i.redSoja, 0, 75, 60);
+      document.getElementById('b-azote').value = clampNum(i.redN, 0, 45, 35);
+      if (i.pxLait !== undefined) document.getElementById('b-px-lait').value = clampNum(i.pxLait, 380, 580, 460);
+      if (i.pxSoja !== undefined) document.getElementById('b-px-soja').value = clampNum(i.pxSoja, 342, 622, 462);
+      if (i.pxAzoteKg !== undefined) document.getElementById('b-px-n').value = clampNum(i.pxAzoteKg, 1.0, 2.5, 1.55);
+      [['b-eco', 'ecoSup'], ['b-bonushaies', 'bonusHaies'], ['b-pse', 'pse'], ['b-filiere', 'filiere'], ['b-lbc', 'lbc'], ['b-mrc', 'mrc'], ['b-pret', 'pret'], ['b-diff', 'differe']].forEach(([elId, key]) => {
+        if (typeof i[key] === 'boolean') document.getElementById(elId).checked = i[key];
+      });
+    }
+    if (i.invest && typeof i.invest === 'object') {
+      const sh = [25, 50, 100].includes(Number(i.invest.sharePct)) ? Number(i.invest.sharePct) : 100;
+      STATE.invest = {
+        amount: clampNum(i.invest.amount, 0, 150000, 0),
+        years: clampNum(i.invest.years, 5, 12, 7),
+        rate: clampNum(i.invest.rate, 2.5, 6.0, 4.1),
+        differe: !!i.invest.differe,
+        subvPct: clampNum(i.invest.subvPct, 0, 50, 0),
+        sharePct: sh
+      };
+      document.getElementById('inv-montant').value = STATE.invest.amount;
+      document.getElementById('inv-taux').value = STATE.invest.rate;
+      document.getElementById('inv-diff').checked = STATE.invest.differe;
+      document.querySelectorAll('#inv-dur-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.dur) === STATE.invest.years));
+      document.querySelectorAll('#inv-subv-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.subv) === STATE.invest.subvPct));
+      document.querySelectorAll('#inv-share-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.share) === STATE.invest.sharePct));
+    }
+  }
+  STATE.preset = 'custom';
+  ['s0', 's1', 's2'].forEach(k => document.getElementById('btn-' + k).classList.remove('active'));
+  document.querySelectorAll('[data-ms]').forEach(b => b.classList.remove('active'));
+  if (d.horizon === 'an4_plus' || d.horizon === 'an1_3') setPhase(d.horizon);
+  STATE.isCustomized = true;
+  recalcAll();
+  return true;
+}
+
 function handleFileImport(file) {
   if (!file) return;
   if (file.size > 1024 * 1024) {
@@ -2201,39 +2423,7 @@ function handleFileImport(file) {
     if (file.name.toLowerCase().endsWith('.json')) {
       try {
         const d = JSON.parse(txt);
-        if (d && (d.mode === 'bocage' || d.mode === 'plaine')) {
-          setFarm(d.mode);
-          if (d.exploitation && typeof d.exploitation === 'object') {
-            const def = DEFAULT_PROFILES[d.mode];
-            const nom = String(d.exploitation.nom || def.nom).slice(0, 60);
-            const commune = String(d.exploitation.commune || def.commune).slice(0, 45);
-            const associes = clampNum(d.exploitation.associes, 1, 4, def.associes);
-            const annuites = clampNum(d.exploitation.annuites, 15000, 120000, def.annuites);
-            const prelevements = clampNum(d.exploitation.prelevements, 18000, 96000, def.prelevements);
-            STATE.farmProfiles[d.mode] = { nom, commune, associes, annuites, prelevements };
-            document.getElementById('f-nom').value = nom;
-            document.getElementById('f-commune').value = commune;
-            document.getElementById('f-associes').value = associes;
-            document.getElementById('f-annuites').value = annuites;
-            document.getElementById('f-prelev').value = prelevements;
-          }
-          if (d.inputs && typeof d.inputs === 'object') {
-            const i = d.inputs;
-            if (d.mode === 'plaine') {
-              document.getElementById('p-sau').value = clampNum(i.sau, 60, 320, 160);
-              document.getElementById('p-leg').value = clampNum(i.legPct, 0, 25, 17.5);
-              document.getElementById('p-azote').value = clampNum(i.redN, 0, 35, 25);
-              document.getElementById('p-ift').value = clampNum(i.redIft, 0, 40, 25);
-            } else {
-              document.getElementById('b-sau').value = clampNum(i.sau, 50, 240, 120);
-              document.getElementById('b-lait').value = clampNum(i.laitKL, 350, 1200, 680);
-              document.getElementById('b-haies').value = clampNum(i.haiesKm, 0, 18, 8);
-              document.getElementById('b-soja').value = clampNum(i.redSoja, 0, 75, 60);
-              document.getElementById('b-azote').value = clampNum(i.redN, 0, 45, 35);
-            }
-          }
-          STATE.isCustomized = true;
-          recalcAll();
+        if (applyImportedJson(d)) {
           showImportFeedback(`<strong>Sauvegarde JSON restaurée :</strong> ${escHtml(STATE.farmProfiles[d.mode].nom)}.`, 'ok');
           return;
         }
@@ -2277,6 +2467,7 @@ function saveLocalState() {
       profiles: STATE.farmProfiles,
       startCash: STATE.startCash,
       invest: STATE.invest,
+      fiscMode: STATE.fiscMode,
       customSliders: {
         pSau: Number(document.getElementById('p-sau').value),
         pRdtBle: Number(document.getElementById('p-rdt-ble').value),
@@ -2306,7 +2497,8 @@ function resetFarmDefaults(msg = 'Cas type Calvados restauré.') {
     bocage: { ...DEFAULT_PROFILES.bocage }
   };
   STATE.startCash = 15000;
-  STATE.invest = { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0 };
+  STATE.invest = { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0, sharePct: 100 };
+  STATE.fiscMode = 'std';
   STATE.snapshot = null;
   STATE.isCustomized = false;
   document.getElementById('t-start').value = 15000;
@@ -2315,6 +2507,8 @@ function resetFarmDefaults(msg = 'Cas type Calvados restauré.') {
   document.getElementById('inv-diff').checked = false;
   document.querySelectorAll('#inv-dur-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.dur) === 7));
   document.querySelectorAll('#inv-subv-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.subv) === 0));
+  document.querySelectorAll('#inv-share-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.share) === 100));
+  document.querySelectorAll('#fisc-seg button').forEach(b => b.classList.toggle('active', b.dataset.fisc === 'std'));
   document.getElementById('p-sau').value = 160;
   document.getElementById('p-rdt-ble').value = 8.5;
   document.getElementById('p-px-ble').value = 205;
@@ -2414,18 +2608,25 @@ window.addEventListener('DOMContentLoaded', () => {
       STATE.startCash = clampNum(saved.startCash, 0, 60000, 15000);
       document.getElementById('t-start').value = STATE.startCash;
       if (saved.invest && typeof saved.invest === 'object') {
+        const sh = [25, 50, 100].includes(Number(saved.invest.sharePct)) ? Number(saved.invest.sharePct) : 100;
         STATE.invest = {
           amount: clampNum(saved.invest.amount, 0, 150000, 0),
           years: clampNum(saved.invest.years, 5, 12, 7),
           rate: clampNum(saved.invest.rate, 2.5, 6.0, 4.1),
           differe: !!saved.invest.differe,
-          subvPct: clampNum(saved.invest.subvPct, 0, 50, 0)
+          subvPct: clampNum(saved.invest.subvPct, 0, 50, 0),
+          sharePct: sh
         };
         document.getElementById('inv-montant').value = STATE.invest.amount;
         document.getElementById('inv-taux').value = STATE.invest.rate;
         document.getElementById('inv-diff').checked = STATE.invest.differe;
         document.querySelectorAll('#inv-dur-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.dur) === STATE.invest.years));
         document.querySelectorAll('#inv-subv-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.subv) === STATE.invest.subvPct));
+        document.querySelectorAll('#inv-share-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.share) === STATE.invest.sharePct));
+      }
+      if (['std', 'ja', 'cert'].includes(saved.fiscMode)) {
+        STATE.fiscMode = saved.fiscMode;
+        document.querySelectorAll('#fisc-seg button').forEach(b => b.classList.toggle('active', b.dataset.fisc === STATE.fiscMode));
       }
       if (saved.customSliders && typeof saved.customSliders === 'object') {
         const cs = saved.customSliders;
@@ -2543,10 +2744,18 @@ window.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('#inv-subv-seg button').forEach(x => x.classList.toggle('active', Number(x.dataset.subv) === STATE.invest.subvPct));
     recalcAll();
   }));
+  document.querySelectorAll('#inv-share-seg button').forEach(b => b.addEventListener('click', () => {
+    const sh = [25, 50, 100].includes(Number(b.dataset.share)) ? Number(b.dataset.share) : 100;
+    STATE.invest.sharePct = sh;
+    document.querySelectorAll('#inv-share-seg button').forEach(x => x.classList.toggle('active', Number(x.dataset.share) === STATE.invest.sharePct));
+    recalcAll();
+  }));
   document.querySelectorAll('#fisc-seg button').forEach(b => b.addEventListener('click', () => {
     STATE.fiscMode = b.dataset.fisc || 'std';
     document.querySelectorAll('#fisc-seg button').forEach(x => x.classList.toggle('active', x.dataset.fisc === STATE.fiscMode));
+    syncSegAria();
     if (STATE.lastCalc) renderStress(STATE.lastCalc, getS0Calc(STATE.lastCalc));
+    if (STATE.isCustomized) saveLocalState();
   }));
 
   if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')) {
@@ -2583,11 +2792,18 @@ window.addEventListener('DOMContentLoaded', () => {
       STATE.invest.amount = clampNum(params.get('inv'), 0, 150000, 0);
       STATE.invest.years = clampNum(params.get('dur'), 5, 12, 7);
       STATE.invest.subvPct = clampNum(params.get('subv'), 0, 50, 0);
+      const shUrl = Number(params.get('share'));
+      STATE.invest.sharePct = [25, 50, 100].includes(shUrl) ? shUrl : 100;
       STATE.invest.differe = params.get('diff') === '1';
       document.getElementById('inv-montant').value = STATE.invest.amount;
       document.getElementById('inv-diff').checked = STATE.invest.differe;
       document.querySelectorAll('#inv-dur-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.dur) === STATE.invest.years));
       document.querySelectorAll('#inv-subv-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.subv) === STATE.invest.subvPct));
+      document.querySelectorAll('#inv-share-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.share) === STATE.invest.sharePct));
+    }
+    if (['std', 'ja', 'cert'].includes(params.get('fisc'))) {
+      STATE.fiscMode = params.get('fisc');
+      document.querySelectorAll('#fisc-seg button').forEach(b => b.classList.toggle('active', b.dataset.fisc === STATE.fiscMode));
     }
     if (params.get('phase') === 'an4_plus') setPhase('an4_plus');
     STATE.isCustomized = true;

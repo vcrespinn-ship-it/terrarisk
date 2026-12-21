@@ -229,6 +229,7 @@
                 </div>
                 <div class="rot-bar" id="rot-bar"></div>
                 <div class="rot-legend" id="rot-legend"></div>
+                <div id="rot-reg" class="notice-stack" style="margin-top:12px;"></div>
               </div>
             </div>
 
@@ -583,6 +584,14 @@
               </label>
             </div>
             <div class="inline-ctrl" style="margin-top:14px;">
+              <span>Mode d'acquisition</span>
+              <div class="seg" id="inv-share-seg" role="group" aria-label="Quote-part matériel">
+                <button type="button" data-share="100" class="active">Seul (100 %)</button>
+                <button type="button" data-share="50">Copro (50 %)</button>
+                <button type="button" data-share="25">CUMA (25 %)</button>
+              </div>
+            </div>
+            <div class="inline-ctrl" style="margin-top:10px;">
               <span>Aide NAI Normandie / FranceAgriMer</span>
               <div class="seg" id="inv-subv-seg" role="group" aria-label="Taux de subvention investissement">
                 <button type="button" data-subv="0" class="active">0 %</button>
@@ -592,6 +601,10 @@
               </div>
             </div>
             <div class="fin-strip" id="inv-strip" style="margin-top:14px;margin-bottom:0;"></div>
+            <details class="adv-details" id="inv-sched-details" style="display:none;margin-top:12px;">
+              <summary>Échéancier d'emprunt année par année</summary>
+              <div class="tbl-wrap" id="inv-sched-tbl" style="margin-top:10px;"></div>
+            </details>
             <div id="inv-note" class="notice-stack" style="margin-top:12px;"></div>
           </div>
 
