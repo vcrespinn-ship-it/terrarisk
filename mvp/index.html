@@ -534,12 +534,17 @@
             <div class="tbl-wrap" id="stress-tbl"></div>
           </div>
 
-          <!-- Épargne de précaution DEP 2026 -->
+          <!-- Épargne de précaution DEP 2026 & Fiscalité JA / HVE / Bio -->
           <div class="card">
             <div class="card-hd">
-              <h2>Épargne de précaution (DEP) et lissage fiscal</h2>
-              <span class="hd-meta" id="dep-meta">Barème par tranches</span>
+              <h2>Épargne de précaution (DEP) et fiscalité agricole</h2>
+              <div class="seg" id="fisc-seg" role="group" aria-label="Profil fiscal agricole">
+                <button type="button" data-fisc="std" class="active">Établi (DEP)</button>
+                <button type="button" data-fisc="ja">Jeune Agri (JA)</button>
+                <button type="button" data-fisc="cert">HVE / Bio</button>
+              </div>
             </div>
+            <div class="hd-meta" id="dep-meta" style="margin-top:-8px;margin-bottom:12px;">Barème par tranches</div>
             <div class="fin-strip" id="dep-strip"></div>
             <div id="dep-note" class="notice-stack"></div>
           </div>

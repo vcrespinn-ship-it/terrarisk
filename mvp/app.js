@@ -82,6 +82,7 @@ const STATE = {
   radarPrixBocage: 460,
   startCash: 15000,
   invest: { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0 },
+  fiscMode: 'std',
   snapshot: null,
   chocPreset: 'base',
   stressPrix: 0,
@@ -209,6 +210,28 @@ function calcDep2026(beneficeImposable, nbAssocies) {
   const econFiscSoc = Math.round(plafond * 0.35);
   const bonusAlea = Math.round(Math.min(50000, plafond * 0.30) * 0.35);
   return { plafond, epargneMin, econFiscSoc, bonusAlea, plafondCumule: 150000 * n };
+}
+
+/* ---------- ABATTEMENT JA (ART. 73 B CGI) & CRÉDITS D'IMPÔT HVE / BIO ---------- */
+function calcFiscalBonus(beneficeImposable, nbAssocies) {
+  const n = Math.max(1, Math.min(4, Math.round(nbAssocies || 1)));
+  const bParAssoc = Math.max(0, beneficeImposable) / n;
+  // Barème 2025-2027 art. 73 B CGI (années courantes 2-5 : 75 % <= 50 700 €, 30 % de 50 700 à 67 600 €)
+  let abattParAssoc = 0;
+  if (bParAssoc <= 50700) abattParAssoc = bParAssoc * 0.75;
+  else if (bParAssoc <= 67600) abattParAssoc = 50700 * 0.75 + (bParAssoc - 50700) * 0.30;
+  else abattParAssoc = 50700 * 0.75 + (67600 - 50700) * 0.30;
+  const abattJaTotal = Math.round(abattParAssoc * n);
+  const econIrJa = Math.round(abattJaTotal * 0.25);
+  return {
+    ndiBase: 25000,
+    ndiIchn: 30000,
+    abattJaTotal,
+    econIrJa,
+    ciHve: 2500 * n,
+    ciBio: 4500 * n,
+    plafondCumulBio: 5000 * n
+  };
 }
 
 /* ---------- EMPRUNT INVESTISSEMENT (FORMULE ACTUARIELLE EXACTE + NAI) ---------- */
@@ -1267,33 +1290,85 @@ function renderStress(calc, s0) {
   document.getElementById('stress-tbl').innerHTML = tbl;
   document.getElementById('ov-dscr').innerHTML = bars;
 
-  // DEP 2026 Section
+  // DEP 2026 & Profil Fiscal (Établi / Jeune Agriculteur NDI / HVE-Bio)
   const d = calc.dep;
+  const fb = calcFiscalBonus(calc.resultatCourantEst, calc.assoc);
   const depMeta = document.getElementById('dep-meta');
-  if (depMeta) depMeta.textContent = `Transparence ${calc.assoc} associé${calc.assoc > 1 ? 's' : ''} (encours max ${fmtEur(d.plafondCumule)})`;
   const depStrip = document.getElementById('dep-strip');
-  if (depStrip) {
-    depStrip.innerHTML = `
-      <div class="fin-box">
-        <span>Plafond annuel DEP</span>
-        <strong class="ok">${fmtEur(d.plafond)}</strong>
-        <small>Sur résultat estimé de ${fmtEur(calc.resultatCourantEst)}</small>
-      </div>
-      <div class="fin-box">
-        <span>Épargne à placer (50 %)</span>
-        <strong>${fmtEur(d.epargneMin)}</strong>
-        <small>Compte dédié ou stocks dans les 6 mois</small>
-      </div>
-      <div class="fin-box">
-        <span>Économie IR + MSA estimée</span>
-        <strong class="ok">${fmtEur(d.econFiscSoc)}</strong>
-        <small>Plus ${fmtEur(d.bonusAlea)} d'exonération (30 %) si reprise sur aléa</small>
-      </div>
-    `;
-  }
   const depNote = document.getElementById('dep-note');
-  if (depNote) {
-    depNote.innerHTML = noticeHtml('info', `<strong>Matelas anti-crise :</strong> constituer une épargne de précaution pendant les années favorables permet d'absorber un choc de trésorerie sans recourir au découvert, avec réintégration sous 10 ans.`);
+
+  if (STATE.fiscMode === 'ja') {
+    if (depMeta) depMeta.textContent = `Installation Normandie (< 5 ans) et abattement fiscal art. 73 B (${calc.assoc} associé${calc.assoc > 1 ? 's' : ''})`;
+    if (depStrip) {
+      depStrip.innerHTML = `
+        <div class="fin-box">
+          <span>Dotation NDI Normandie</span>
+          <strong class="ok">${fmtEur(fb.ndiBase)}</strong>
+          <small>Jusqu'à ${fmtEur(fb.ndiIchn)} en zone défavorisée ICHN</small>
+        </div>
+        <div class="fin-box">
+          <span>Abattement bénéfice JA</span>
+          <strong class="ok">${fmtEur(fb.abattJaTotal)}</strong>
+          <small>75 % jusqu'à 50 700 € puis 30 % jusqu'à 67 600 €</small>
+        </div>
+        <div class="fin-box">
+          <span>Économie IR estimée (an 2-5)</span>
+          <strong class="ok">${fmtEur(fb.econIrJa)} / an</strong>
+          <small>Plus exonération MSA dégressive 5 ans (65 % à 15 %)</small>
+        </div>
+      `;
+    }
+    if (depNote) {
+      depNote.innerHTML = noticeHtml('ok', `<strong>Cumul installation Normandie :</strong> un Jeune Agriculteur accède aussi à la Priorité 2 NAI Normandie (40 % de subvention sur le matériel jusqu'à 150 000 € HT) et à un abattement de 100 % l'année d'inscription de la NDI.`);
+    }
+  } else if (STATE.fiscMode === 'cert') {
+    if (depMeta) depMeta.textContent = `Transparence GAEC appliquée (${calc.assoc} associé${calc.assoc > 1 ? 's' : ''}, max 4)`;
+    if (depStrip) {
+      depStrip.innerHTML = `
+        <div class="fin-box">
+          <span>Crédit d'impôt HVE (niveau 3)</span>
+          <strong class="ok">${fmtEur(fb.ciHve)}</strong>
+          <small>2 500 € par associé, versé une seule fois (prorogé 2026)</small>
+        </div>
+        <div class="fin-box">
+          <span>Crédit d'impôt Bio (annuel)</span>
+          <strong class="ok">${fmtEur(fb.ciBio)} / an</strong>
+          <small>4 500 € par associé si >= 40 % recettes bio (jusqu'en 2028)</small>
+        </div>
+        <div class="fin-box">
+          <span>Plafond cumul aides Bio/HVE</span>
+          <strong>${fmtEur(fb.plafondCumulBio)} / an</strong>
+          <small>Plafond légal 5 000 €/an par associé (CAB + crédits)</small>
+        </div>
+      `;
+    }
+    if (depNote) {
+      depNote.innerHTML = noticeHtml('info', `<strong>Règle fiscale :</strong> ces crédits d'impôt s'imputent directement sur l'impôt sur le revenu (ou sont remboursés en cas d'excédent) et se déclarent sur les formulaires 2069-RCI-SD et 2079-BIO-SD.`);
+    }
+  } else {
+    if (depMeta) depMeta.textContent = `Transparence ${calc.assoc} associé${calc.assoc > 1 ? 's' : ''} (encours max ${fmtEur(d.plafondCumule)})`;
+    if (depStrip) {
+      depStrip.innerHTML = `
+        <div class="fin-box">
+          <span>Plafond annuel DEP</span>
+          <strong class="ok">${fmtEur(d.plafond)}</strong>
+          <small>Sur résultat estimé de ${fmtEur(calc.resultatCourantEst)}</small>
+        </div>
+        <div class="fin-box">
+          <span>Épargne à placer (50 %)</span>
+          <strong>${fmtEur(d.epargneMin)}</strong>
+          <small>Compte dédié ou stocks dans les 6 mois</small>
+        </div>
+        <div class="fin-box">
+          <span>Économie IR + MSA estimée</span>
+          <strong class="ok">${fmtEur(d.econFiscSoc)}</strong>
+          <small>Plus ${fmtEur(d.bonusAlea)} d'exonération (30 %) si reprise sur aléa</small>
+        </div>
+      `;
+    }
+    if (depNote) {
+      depNote.innerHTML = noticeHtml('info', `<strong>Matelas anti-crise :</strong> constituer une épargne de précaution pendant les années favorables permet d'absorber un choc de trésorerie sans recourir au découvert, avec réintégration sous 10 ans.`);
+    }
   }
 }
 
@@ -2314,6 +2389,11 @@ window.addEventListener('DOMContentLoaded', () => {
     STATE.invest.subvPct = clampNum(b.dataset.subv, 0, 50, 0);
     document.querySelectorAll('#inv-subv-seg button').forEach(x => x.classList.toggle('active', Number(x.dataset.subv) === STATE.invest.subvPct));
     recalcAll();
+  }));
+  document.querySelectorAll('#fisc-seg button').forEach(b => b.addEventListener('click', () => {
+    STATE.fiscMode = b.dataset.fisc || 'std';
+    document.querySelectorAll('#fisc-seg button').forEach(x => x.classList.toggle('active', x.dataset.fisc === STATE.fiscMode));
+    if (STATE.lastCalc) renderStress(STATE.lastCalc, getS0Calc(STATE.lastCalc));
   }));
 
   if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')) {
