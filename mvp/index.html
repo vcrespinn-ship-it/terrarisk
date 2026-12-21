@@ -3,116 +3,112 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TerraRisk — Pilotage Financier &amp; Transition (Calvados)</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; base-uri 'self'; form-action 'self';" />
+  <title>TerraRisk — Simulateur financier &amp; transition (Calvados)</title>
+  <meta name="description" content="Application OAD TerraRisk : point mort réel, arbitrage PAC/PSE/Carbone, paliers coopératives, stress-tests bancaires DSCR et Passeport PDF A4." />
   <link rel="icon" type="image/png" href="assets/logo_terrarisk_icone_officiel.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <a href="#workspace" class="skip-link">Aller à l'espace de travail</a>
   <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
   <div class="shell">
-    <!-- ==================== SIDEBAR (LIGHT WARM STONE) ==================== -->
-    <aside class="sidebar" id="sidebar">
+    <!-- ==================== SIDEBAR (DAYLIGHT STONE RAIL) ==================== -->
+    <aside class="sidebar" id="sidebar" aria-label="Menu de l'application">
       <div class="sb-head">
         <a href="../" class="sb-brand" title="Retour au site TerraRisk">
           <img src="assets/logo_terrarisk_icone_officiel.png" alt="TerraRisk" />
           <div>Terra<span>Risk</span></div>
         </a>
-        <button type="button" class="sb-close" id="sb-close" aria-label="Fermer le menu">
-          <svg class="ico" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        <button type="button" class="sb-close" id="sb-close" aria-label="Fermer le panneau latéral">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
 
       <div class="sb-sec">
-        <div class="sb-lbl"><span>Exploitation pilote</span><span>14</span></div>
-        <div class="farm-list">
-          <button type="button" class="farm-btn active" id="btn-plaine">
+        <div class="sb-lbl"><span>Cas type Calvados</span><span>14</span></div>
+        <div class="farm-list" role="radiogroup" aria-label="Système agricole">
+          <button type="button" class="farm-btn active" id="btn-plaine" aria-pressed="true">
             <div>
               <strong>Plaine de Caen</strong>
               <small>160 ha · Grandes cultures</small>
             </div>
-            <span class="farm-dot"></span>
+            <span class="farm-dot" aria-hidden="true"></span>
           </button>
-          <button type="button" class="farm-btn" id="btn-bocage">
+          <button type="button" class="farm-btn" id="btn-bocage" aria-pressed="false">
             <div>
               <strong>Bocage Calvados</strong>
               <small>110 ha · 80 VL · 8 km haies</small>
             </div>
-            <span class="farm-dot"></span>
+            <span class="farm-dot" aria-hidden="true"></span>
           </button>
         </div>
       </div>
 
-      <nav class="sb-nav" aria-label="Navigation">
-        <button type="button" class="nav-btn active" data-view="overview">
-          <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+      <nav class="sb-nav" aria-label="Vues principales">
+        <button type="button" class="nav-btn active" data-view="overview" aria-current="page">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
           <span>Synthèse</span>
         </button>
         <button type="button" class="nav-btn" data-view="sim">
-          <svg class="ico" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
           <span>Simulateur</span>
-          <span class="nav-count" id="nav-arb-count">1</span>
+          <span class="nav-count" id="nav-arb-count" title="Arbitrages réglementaires actifs">1</span>
         </button>
         <button type="button" class="nav-btn" data-view="radar">
-          <svg class="ico" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
           <span>Marchés &amp; Chocs</span>
         </button>
         <button type="button" class="nav-btn" data-view="passport">
-          <svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 15l2 2 4-4"/></svg>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 15l2 2 4-4"/></svg>
           <span>Passeport Banque</span>
         </button>
       </nav>
 
-      <div class="sb-score">
-        <div class="sb-score-top">
-          <div class="ring">
-            <svg viewBox="0 0 52 52">
-              <circle cx="26" cy="26" r="21" fill="none" stroke="#E5E7E4" stroke-width="4" />
-              <circle id="score-arc" cx="26" cy="26" r="21" fill="none" stroke="#10492E" stroke-width="4" stroke-linecap="round" stroke-dasharray="131.95" stroke-dashoffset="131.95" />
-            </svg>
-            <div class="ring-num" id="sb-score">--</div>
-          </div>
-          <div class="sb-score-meta">
-            <strong>Résilience bancaire</strong>
-            <span id="sb-verdict">--</span>
-          </div>
+      <!-- Tabular High-Contrast Banking Score (no decorative progress ring) -->
+      <div class="sb-score" id="sb-score-box">
+        <div class="sb-score-head">
+          <span class="sb-score-lbl">Résilience bancaire</span>
+          <strong class="sb-score-val num" id="sb-score">-- / 100</strong>
         </div>
+        <div class="sb-verdict" id="sb-verdict"></div>
         <div class="sb-sub3">
-          <div><span>Marge</span><strong id="ss-marge">--</strong></div>
-          <div><span>DSCR</span><strong id="ss-stress">--</strong></div>
-          <div><span>CO₂</span><strong id="ss-impact">--</strong></div>
+          <div><span>Marge</span><strong class="num" id="ss-marge">--</strong></div>
+          <div><span>DSCR</span><strong class="num" id="ss-stress">--</strong></div>
+          <div><span>CO₂</span><strong class="num" id="ss-impact">--</strong></div>
         </div>
       </div>
 
       <div class="sb-foot">
         <button type="button" class="sb-link" id="open-legal">
-          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
           <span>Cadre OAD &amp; RGPD</span>
         </button>
         <a class="sb-link" href="../">
-          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
-          <span>Site vitrine</span>
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+          <span>Retour au site</span>
         </a>
       </div>
     </aside>
 
-    <!-- ==================== MAIN ==================== -->
+    <!-- ==================== MAIN WORKSPACE ==================== -->
     <div class="main">
       <header class="topbar">
         <div class="tb-left">
-          <button type="button" class="burger" id="burger-btn" aria-label="Ouvrir le menu">
-            <svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <button type="button" class="burger" id="burger-btn" aria-label="Ouvrir les paramètres et le score">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
           </button>
-          <span class="tb-title" id="top-title">Synthèse</span>
-          <span class="tb-sep">/</span>
-          <span class="tb-farm" id="top-farm">EARL Plaine de Caen · 160 ha</span>
+          <h1 class="tb-title" id="top-title">Synthèse</h1>
+          <span class="tb-sep" aria-hidden="true">/</span>
+          <span class="tb-farm" id="top-farm">Cas type Plaine de Caen · 160 ha</span>
         </div>
 
         <div class="tb-controls">
-          <div class="seg" role="group" aria-label="Trajectoire">
+          <div class="seg" role="group" aria-label="Scénario de transition">
             <button type="button" id="btn-s0">S0</button>
             <button type="button" id="btn-s1">S1</button>
             <button type="button" id="btn-s2" class="active">S2 TerraRisk</button>
@@ -121,79 +117,95 @@
             <button type="button" id="btn-an13" class="active">An 1–3</button>
             <button type="button" id="btn-an4">An 4+</button>
           </div>
-          <button type="button" class="btn btn-sec hide-sm" id="btn-json">JSON</button>
+          <button type="button" class="btn btn-sec hide-sm" id="btn-json" title="Exporter vos paramètres et calculs au format JSON Data-Agri">JSON</button>
           <button type="button" class="btn btn-primary" id="btn-pdf">
-            <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-            Passeport PDF
+            <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span><span class="hide-xs">Passeport </span>PDF</span>
           </button>
         </div>
       </header>
 
-      <main class="content">
-        <!-- Mobile Compact Controls -->
-        <div class="mobile-bar">
-          <div class="seg">
+      <main class="content" id="workspace">
+        <!-- Mobile Compact Controls (Farm + Scenario + Horizon) -->
+        <div class="mobile-bar" aria-label="Contrôles rapides mobiles">
+          <div class="seg" role="group" aria-label="Exploitation">
+            <button type="button" data-mf="plaine" class="active">Plaine</button>
+            <button type="button" data-mf="bocage">Bocage</button>
+          </div>
+          <div class="seg" role="group" aria-label="Scénario">
             <button type="button" data-ms="S0">S0</button>
             <button type="button" data-ms="S1">S1</button>
-            <button type="button" data-ms="S2" class="active">S2 TerraRisk</button>
+            <button type="button" data-ms="S2" class="active">S2</button>
           </div>
-          <div class="seg">
+          <div class="seg" role="group" aria-label="Horizon">
             <button type="button" data-mp="an1_3" class="active">An 1–3</button>
             <button type="button" data-mp="an4_plus">An 4+</button>
           </div>
         </div>
 
+        <!-- Data Provenance & Network Transparency Bar (zero invented data / offline-ready) -->
+        <div class="prov-bar" id="prov-bar">
+          <span class="prov-item" id="prov-source">
+            <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            <span>Référentiel type Calvados (Arvalis · Idele · PAC 2025)</span>
+          </span>
+          <span class="prov-item" id="net-status">
+            <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+            <span>Calculs locaux · Cours réf. Déc. 2026</span>
+          </span>
+        </div>
+
         <!-- ==================== VIEW 0 : SYNTHÈSE ==================== -->
-        <section id="view-overview" class="view active">
+        <section id="view-overview" class="view active" aria-label="Synthèse exploitation">
           <div class="kpi-strip">
             <div class="kpi-cell">
               <div class="kpi-k">Marge avant aides</div>
-              <div class="kpi-v neg" id="ov-marge-hors">--</div>
+              <div class="kpi-v neg num" id="ov-marge-hors">--</div>
               <div class="kpi-s" id="ov-marge-hors-sub">--</div>
             </div>
             <div class="kpi-cell">
               <div class="kpi-k">Aides arbitrées</div>
-              <div class="kpi-v pos" id="ov-aides">--</div>
+              <div class="kpi-v ok num" id="ov-aides">--</div>
               <div class="kpi-s" id="ov-aides-sub">--</div>
             </div>
             <div class="kpi-cell">
               <div class="kpi-k">Marge nette TerraRisk</div>
-              <div class="kpi-v pos" id="ov-marge-avec">--</div>
+              <div class="kpi-v ok num" id="ov-marge-avec">--</div>
               <div class="kpi-s" id="ov-marge-avec-sub">--</div>
             </div>
             <div class="kpi-cell">
               <div class="kpi-k" id="ov-pm-lbl">Point mort Blé</div>
-              <div class="kpi-v" id="ov-pm">--</div>
+              <div class="kpi-v num" id="ov-pm">--</div>
               <div class="kpi-s" id="ov-pm-sub">--</div>
             </div>
           </div>
 
           <div class="meta-row">
             <div class="meta-items">
-              <span>Carbone : <strong id="ov-co2">--</strong></span>
-              <span id="ov-l2-wrap"><strong id="ov-l2">--</strong></span>
-              <span id="ov-l3-wrap"><strong id="ov-l3">--</strong></span>
+              <span>Carbone : <strong class="num" id="ov-co2">--</strong></span>
+              <span><strong class="num" id="ov-l2">--</strong></span>
+              <span><strong class="num" id="ov-l3">--</strong></span>
             </div>
-            <span class="status-txt ok" id="ov-bank-status">--</span>
+            <div class="status-pill" id="ov-bank-status"></div>
           </div>
 
           <div class="grid-main">
             <div>
               <div class="card">
                 <div class="card-hd">
-                  <h3>Pont de marge annuel</h3>
+                  <h2>Pont de marge annuel</h2>
                   <button type="button" class="btn btn-text" data-goto="sim">Ajuster les leviers →</button>
                 </div>
                 <div class="chart-wrap wf-scroll" id="wf-ov-wrap">
                   <div id="wf-ov"></div>
                   <div class="tt" id="tt-wf-ov"></div>
                 </div>
-                <div id="ov-arb" style="margin-top:12px;"></div>
+                <div id="ov-arb" class="notice-stack"></div>
               </div>
 
               <div class="card">
                 <div class="card-hd">
-                  <h3>Trajectoire trésorerie 5 ans (cumul net)</h3>
+                  <h2>Trajectoire trésorerie 5 ans (cumul net)</h2>
                   <span class="hd-meta num" id="traj-delta">--</span>
                 </div>
                 <div class="chart-wrap" id="traj-wrap">
@@ -205,8 +217,8 @@
 
               <div class="card">
                 <div class="card-hd">
-                  <h3 id="rot-title">Assolement simulé</h3>
-                  <span class="hd-meta" id="rot-meta">--</span>
+                  <h2 id="rot-title">Assolement simulé</h2>
+                  <span class="hd-meta num" id="rot-meta">--</span>
                 </div>
                 <div class="rot-bar" id="rot-bar"></div>
                 <div class="rot-legend" id="rot-legend"></div>
@@ -216,7 +228,7 @@
             <div>
               <div class="card">
                 <div class="card-hd">
-                  <h3>Résistance bancaire (DSCR : S0 vs TerraRisk)</h3>
+                  <h2>Résistance bancaire (DSCR : S0 vs TerraRisk)</h2>
                   <button type="button" class="btn btn-text" data-goto="radar">Stress-tests →</button>
                 </div>
                 <div class="dscr-list" id="ov-dscr"></div>
@@ -224,45 +236,45 @@
 
               <div class="card">
                 <div class="card-hd">
-                  <h3>Alertes marchés (Déc. 2026)</h3>
-                  <button type="button" class="btn btn-text" data-goto="radar">Détails →</button>
+                  <h2>Décisions marchés (Cours réf. Déc. 2026)</h2>
+                  <button type="button" class="btn btn-text" data-goto="radar">Paliers →</button>
                 </div>
-                <div id="ov-alerts"></div>
+                <div id="ov-alerts" class="notice-stack"></div>
               </div>
             </div>
           </div>
         </section>
 
         <!-- ==================== VIEW 1 : SIMULATEUR ==================== -->
-        <section id="view-sim" class="view">
+        <section id="view-sim" class="view" aria-label="Simulateur de transition">
           <div class="grid-sim">
             <div class="card">
               <div class="card-hd">
-                <h3>Paramètres exploitation</h3>
+                <h2>Paramètres exploitation</h2>
                 <span class="hd-meta" id="sim-zone-tag">Plaine 14</span>
               </div>
 
               <div class="sim-tools">
                 <input type="file" id="file-import" accept=".csv,.json" hidden />
-                <button type="button" class="btn-chip" id="btn-import" title="Importer un export TelePAC (.csv) ou une sauvegarde TerraRisk (.json)">Importer CSV / JSON</button>
-                <button type="button" class="btn-chip" id="btn-telepac-demo" title="Charger un exemple réel d'assolement TelePAC Calvados">Démo TelePAC</button>
-                <button type="button" class="btn-chip muted" id="btn-reset" title="Revenir aux paramètres pilotes Calvados">Réinitialiser</button>
+                <button type="button" class="btn-chip" id="btn-import">Importer CSV / JSON</button>
+                <button type="button" class="btn-chip" id="btn-telepac-demo">Exemple CSV TelePAC</button>
+                <button type="button" class="btn-chip muted" id="btn-reset">Réinitialiser</button>
               </div>
-              <div id="import-feedback"></div>
+              <div id="import-feedback" aria-live="polite"></div>
 
               <div class="field-row">
                 <div class="field">
                   <label for="f-nom">Nom exploitation</label>
-                  <input type="text" id="f-nom" value="EARL Plaine de Caen" />
+                  <input type="text" id="f-nom" maxlength="60" autocomplete="off" value="Cas type Plaine de Caen" />
                 </div>
                 <div class="field">
                   <label for="f-commune">Commune (14)</label>
-                  <input type="text" id="f-commune" value="Falaise (14700)" />
+                  <input type="text" id="f-commune" maxlength="45" autocomplete="off" value="Plaine de Caen / Falaise" />
                 </div>
               </div>
 
               <div class="sl-group">
-                <div class="sl-top"><label for="f-annuites">Annuités bancaires / an</label><span class="sl-val" id="v-f-annuites">42 000 €</span></div>
+                <div class="sl-top"><label for="f-annuites">Annuités bancaires / an</label><span class="sl-val num" id="v-f-annuites">42 000 €</span></div>
                 <input type="range" id="f-annuites" min="15000" max="90000" step="2000" value="42000" />
               </div>
 
@@ -271,19 +283,19 @@
               <!-- Plaine Controls -->
               <div id="controls-plaine">
                 <div class="sl-group">
-                  <div class="sl-top"><label for="p-sau">Surface (SAU)</label><span class="sl-val" id="v-p-sau">160 ha</span></div>
+                  <div class="sl-top"><label for="p-sau">Surface (SAU)</label><span class="sl-val num" id="v-p-sau">160 ha</span></div>
                   <input type="range" id="p-sau" min="60" max="320" step="10" value="160" />
                 </div>
                 <div class="sl-group">
-                  <div class="sl-top"><label for="p-leg">Légumineuses (Pois / Féverole)</label><span class="sl-val" id="v-p-leg">17,5 %</span></div>
+                  <div class="sl-top"><label for="p-leg">Légumineuses (Pois / Féverole)</label><span class="sl-val num" id="v-p-leg">17,5 %</span></div>
                   <input type="range" id="p-leg" min="0" max="25" step="2.5" value="17.5" />
                 </div>
                 <div class="sl-group">
-                  <div class="sl-top"><label for="p-azote">Réduction engrais azoté</label><span class="sl-val" id="v-p-azote">-25 %</span></div>
+                  <div class="sl-top"><label for="p-azote">Réduction engrais azoté</label><span class="sl-val num" id="v-p-azote">-25 %</span></div>
                   <input type="range" id="p-azote" min="0" max="35" step="5" value="25" />
                 </div>
                 <div class="sl-group">
-                  <div class="sl-top"><label for="p-ift">Réduction phytos (IFT)</label><span class="sl-val" id="v-p-ift">-25 %</span></div>
+                  <div class="sl-top"><label for="p-ift">Réduction phytos (IFT)</label><span class="sl-val num" id="v-p-ift">-25 %</span></div>
                   <input type="range" id="p-ift" min="0" max="40" step="5" value="25" />
                 </div>
 
@@ -293,7 +305,7 @@
                   <label class="lever is-on" id="lc-p-eco"><div><strong>Éco-régime PAC Supérieur</strong><small>63 €/ha vs 46 €/ha</small></div><span class="sw"><input type="checkbox" id="p-eco" checked /><span class="sw-track"></span></span></label>
                   <label class="lever is-on" id="lc-p-pse"><div><strong>PSE Captage Eau (AESN)</strong><small>45 €/ha</small></div><span class="sw"><input type="checkbox" id="p-pse" checked /><span class="sw-track"></span></span></label>
                   <label class="lever is-on" id="lc-p-filiere"><div><strong>Prime Filière Scope 3</strong><small>+12 €/t blé · +18 €/t colza</small></div><span class="sw"><input type="checkbox" id="p-filiere" checked /><span class="sw-track"></span></span></label>
-                  <label class="lever is-on" id="lc-p-lbc"><div><strong>Label Bas-Carbone Sols</strong><small>32 €/tCO₂ · séparé Scope 3</small></div><span class="sw"><input type="checkbox" id="p-lbc" checked /><span class="sw-track"></span></span></label>
+                  <label class="lever is-on" id="lc-p-lbc"><div><strong>Label Bas-Carbone Sols</strong><small>32 €/tCO₂ · puits sols séparé</small></div><span class="sw"><input type="checkbox" id="p-lbc" checked /><span class="sw-track"></span></span></label>
                   <label class="lever is-on" id="lc-p-pret"><div><strong>Bonification Prêt Vert</strong><small>-0,60 pt sur encours transition</small></div><span class="sw"><input type="checkbox" id="p-pret" checked /><span class="sw-track"></span></span></label>
                 </div>
               </div>
@@ -301,23 +313,23 @@
               <!-- Bocage Controls -->
               <div id="controls-bocage" style="display:none;">
                 <div class="sl-group">
-                  <div class="sl-top"><label for="b-sau">Surface (SAU)</label><span class="sl-val" id="v-b-sau">110 ha</span></div>
+                  <div class="sl-top"><label for="b-sau">Surface (SAU)</label><span class="sl-val num" id="v-b-sau">110 ha</span></div>
                   <input type="range" id="b-sau" min="50" max="220" step="10" value="110" />
                 </div>
                 <div class="sl-group">
-                  <div class="sl-top"><label for="b-lait">Volume lait base</label><span class="sl-val" id="v-b-lait">700 000 L</span></div>
+                  <div class="sl-top"><label for="b-lait">Volume lait base</label><span class="sl-val num" id="v-b-lait">700 000 L</span></div>
                   <input type="range" id="b-lait" min="350" max="1200" step="50" value="700" />
                 </div>
                 <div class="sl-group">
-                  <div class="sl-top"><label for="b-haies">Linéaire de haies</label><span class="sl-val" id="v-b-haies">8,0 km</span></div>
+                  <div class="sl-top"><label for="b-haies">Linéaire de haies</label><span class="sl-val num" id="v-b-haies">8,0 km</span></div>
                   <input type="range" id="b-haies" min="0" max="18" step="1" value="8" />
                 </div>
                 <div class="sl-group">
-                  <div class="sl-top"><label for="b-soja">Substitution soja (méteils)</label><span class="sl-val" id="v-b-soja">-60 %</span></div>
+                  <div class="sl-top"><label for="b-soja">Substitution soja (méteils)</label><span class="sl-val num" id="v-b-soja">-60 %</span></div>
                   <input type="range" id="b-soja" min="0" max="75" step="5" value="60" />
                 </div>
                 <div class="sl-group">
-                  <div class="sl-top"><label for="b-azote">Réduction engrais azoté</label><span class="sl-val" id="v-b-azote">-35 %</span></div>
+                  <div class="sl-top"><label for="b-azote">Réduction engrais azoté</label><span class="sl-val num" id="v-b-azote">-35 %</span></div>
                   <input type="range" id="b-azote" min="0" max="45" step="5" value="35" />
                 </div>
 
@@ -335,34 +347,19 @@
             </div>
 
             <div>
-              <div id="sim-arb"></div>
-
-              <div class="kpi-strip" style="grid-template-columns:repeat(2,1fr);">
-                <div class="kpi-cell" style="border-bottom:1px solid var(--border);">
-                  <div class="kpi-k">Marge avant aides</div>
-                  <div class="kpi-v neg" id="kpi-marge-hors">--</div>
-                  <div class="kpi-s" id="kpi-marge-hors-sub">--</div>
-                </div>
-                <div class="kpi-cell" style="border-right:none;border-bottom:1px solid var(--border);">
-                  <div class="kpi-k">Aides arbitrées</div>
-                  <div class="kpi-v pos" id="kpi-aides">--</div>
-                  <div class="kpi-s" id="kpi-aides-sub">--</div>
-                </div>
-                <div class="kpi-cell">
-                  <div class="kpi-k">Marge nette TerraRisk</div>
-                  <div class="kpi-v pos" id="kpi-marge-avec">--</div>
-                  <div class="kpi-s" id="kpi-marge-avec-sub">--</div>
-                </div>
-                <div class="kpi-cell" style="border-right:none;">
-                  <div class="kpi-k" id="kpi-pm-lbl">Point mort</div>
-                  <div class="kpi-v" id="kpi-pm">--</div>
-                  <div class="kpi-s" id="kpi-pm-sub">--</div>
-                </div>
+              <!-- Compact Live Summary Bar (eliminates redundant 4-card duplication) -->
+              <div class="sim-summary">
+                <div><span>Marge nette</span><strong class="ok num" id="kpi-marge-avec">--</strong></div>
+                <div><span id="kpi-pm-lbl">Point mort</span><strong class="num" id="kpi-pm">--</strong></div>
+                <div><span>Aides arbitrées</span><strong class="ok num" id="kpi-aides">--</strong></div>
+                <div><span>Avant aides</span><strong class="neg num" id="kpi-marge-hors">--</strong></div>
               </div>
+
+              <div id="sim-arb" class="notice-stack" style="margin-bottom:16px;"></div>
 
               <div class="card">
                 <div class="card-hd">
-                  <h3>Cascade financière</h3>
+                  <h2>Cascade financière annuelle</h2>
                   <span class="hd-meta">Survolez une barre pour le détail</span>
                 </div>
                 <div class="chart-wrap wf-scroll" id="wf-sim-wrap">
@@ -373,7 +370,7 @@
 
               <div class="card">
                 <div class="card-hd">
-                  <h3>Ventilation des aides arbitrées</h3>
+                  <h2>Ventilation des aides arbitrées</h2>
                   <span class="hd-meta">Zéro double comptage</span>
                 </div>
                 <div class="tbl-wrap" id="sim-aides-tbl"></div>
@@ -383,12 +380,12 @@
         </section>
 
         <!-- ==================== VIEW 2 : MARCHÉS & CHOCS ==================== -->
-        <section id="view-radar" class="view">
+        <section id="view-radar" class="view" aria-label="Marchés et stress-tests bancaires">
           <div class="grid-main">
             <div class="card">
               <div class="card-hd">
-                <h3>Historique marchés (2021 – 2026)</h3>
-                <div class="seg" id="mkt-seg">
+                <h2>Historique marchés (2021 – Déc. 2026)</h2>
+                <div class="seg" id="mkt-seg" role="group" aria-label="Série de prix">
                   <button type="button" data-mkt="ble" class="active">Blé</button>
                   <button type="button" data-mkt="colza">Colza</button>
                   <button type="button" data-mkt="azote">Azote</button>
@@ -405,25 +402,25 @@
 
             <div class="card">
               <div class="card-hd">
-                <h3>Simulateur cours &amp; couverture</h3>
+                <h2>Simulateur cours &amp; couverture</h2>
                 <span class="hd-meta">Contrats physiques</span>
               </div>
               <div class="sl-group">
-                <div class="sl-top"><label for="r-couv" id="lbl-r-couv">Part récolte sécurisée</label><span class="sl-val" id="v-r-couv">60 %</span></div>
+                <div class="sl-top"><label for="r-couv" id="lbl-r-couv">Part récolte sécurisée</label><span class="sl-val num" id="v-r-couv">60 %</span></div>
                 <input type="range" id="r-couv" min="0" max="80" step="10" value="60" />
               </div>
               <div class="sl-group">
-                <div class="sl-top"><label for="r-prix" id="lbl-r-prix">Prix blé net ferme simulé</label><span class="sl-val" id="v-r-prix">213 €/t</span></div>
+                <div class="sl-top"><label for="r-prix" id="lbl-r-prix">Prix blé net ferme simulé</label><span class="sl-val num" id="v-r-prix">213 €/t</span></div>
                 <input type="range" id="r-prix" min="150" max="280" step="2" value="213" />
               </div>
               <div class="hr"></div>
-              <div id="radar-alerts"></div>
+              <div id="radar-alerts" class="notice-stack"></div>
             </div>
           </div>
 
           <div class="card">
             <div class="card-hd">
-              <h3>Plan de sécurisation coopérative</h3>
+              <h2>Plan de sécurisation coopérative</h2>
               <span class="hd-meta">Seuils calculés au-dessus du point mort réel</span>
             </div>
             <div class="tbl-wrap" id="paliers-tbl"></div>
@@ -431,8 +428,8 @@
 
           <div class="card">
             <div class="card-hd">
-              <h3>Stress-tests bancaires (DSCR = EBE / Annuités)</h3>
-              <div class="seg" id="choc-seg">
+              <h2>Stress-tests bancaires (DSCR = EBE / Annuités)</h2>
+              <div class="seg" id="choc-seg" role="group" aria-label="Scénario de choc">
                 <button type="button" data-choc="base" class="active">Base</button>
                 <button type="button" data-choc="prix">Choc Prix</button>
                 <button type="button" data-choc="climat">Climat</button>
@@ -441,31 +438,31 @@
               </div>
             </div>
 
-            <div class="grid-3" style="margin-bottom:14px;">
+            <div class="grid-3" style="margin-bottom:16px;">
               <div class="sl-group" style="margin:0;">
-                <div class="sl-top"><label for="st-prix">Choc prix de vente</label><span class="sl-val" id="v-st-prix">0 %</span></div>
+                <div class="sl-top"><label for="st-prix">Choc prix de vente</label><span class="sl-val num" id="v-st-prix">0 %</span></div>
                 <input type="range" id="st-prix" min="-35" max="15" step="5" value="0" />
               </div>
               <div class="sl-group" style="margin:0;">
-                <div class="sl-top"><label for="st-rdt">Choc volume / rendement</label><span class="sl-val" id="v-st-rdt">0 %</span></div>
+                <div class="sl-top"><label for="st-rdt">Choc volume / rendement</label><span class="sl-val num" id="v-st-rdt">0 %</span></div>
                 <input type="range" id="st-rdt" min="-30" max="10" step="2" value="0" />
               </div>
               <div class="sl-group" style="margin:0;">
-                <div class="sl-top"><label for="st-intr">Choc intrants / aliments</label><span class="sl-val" id="v-st-intr">0 %</span></div>
+                <div class="sl-top"><label for="st-intr">Choc intrants / aliments</label><span class="sl-val num" id="v-st-intr">0 %</span></div>
                 <input type="range" id="st-intr" min="-15" max="60" step="5" value="0" />
               </div>
             </div>
 
-            <div id="stress-banner"></div>
+            <div id="stress-banner" style="margin-bottom:14px;"></div>
             <div class="fin-strip" id="fin-strip"></div>
             <div class="tbl-wrap" id="stress-tbl"></div>
           </div>
         </section>
 
         <!-- ==================== VIEW 3 : PASSEPORT BANQUE ==================== -->
-        <section id="view-passport" class="view">
+        <section id="view-passport" class="view" aria-label="Passeport Transition Bankable">
           <div class="pp-bar">
-            <span style="font-size:0.81rem;color:var(--ink-3);">Aperçu A4 (2 pages) · Partage volontaire opt-in (Charte Data-Agri)</span>
+            <span style="font-size:0.86rem;color:var(--ink-3);font-weight:500;">Aperçu A4 (2 pages) · Export volontaire opt-in (RGPD &amp; Charte Data-Agri)</span>
             <div class="pp-bar-actions">
               <button type="button" class="btn btn-sec" id="pp-json">Exporter JSON</button>
               <button type="button" class="btn btn-primary" id="pp-print">Imprimer / PDF (A4)</button>
@@ -477,21 +474,40 @@
     </div>
   </div>
 
-  <!-- Legal Modal -->
-  <div class="modal-bg" id="legal-modal">
-    <div class="modal">
-      <h3>Cadre juridique OAD &amp; souveraineté des données</h3>
-      <p><strong>TerraRisk</strong> est un Outil d'Aide à la Décision (OAD) analytique indépendant, développé dans le cadre du Concours Entrepreneuriat à Impact ESA 2027.</p>
-      <ul>
-        <li><strong>Hors champ AMF / MIFID II / ORIAS :</strong> aucun conseil en investissement financier, aucune exécution d'ordre, aucun fonds détenu, aucun courtage.</li>
-        <li><strong>RGPD &amp; Charte Data-Agri :</strong> l'agriculteur reste propriétaire exclusif de ses données. Partage banque uniquement sur export volontaire (opt-in).</li>
-        <li><strong>Sources :</strong> Arvalis, Terres Inovia, Idele INOSYS &amp; CAP'2ER, ADEME, PAC 2025, AESN, SYMBIOSE Normandie, Euronext/FranceAgriMer.</li>
-      </ul>
-      <div style="text-align:right;">
-        <button type="button" class="btn btn-primary" id="close-legal">Fermer</button>
-      </div>
+  <!-- Mobile Bottom Navigation Bar (one-thumb cabin ergonomics) -->
+  <nav class="bottom-nav" aria-label="Navigation rapide mobile">
+    <button type="button" class="bn-btn active" data-view="overview" aria-current="page">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+      <span>Synthèse</span>
+    </button>
+    <button type="button" class="bn-btn" data-view="sim">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+      <span>Simulateur</span>
+    </button>
+    <button type="button" class="bn-btn" data-view="radar">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+      <span>Marchés</span>
+    </button>
+    <button type="button" class="bn-btn" data-view="passport">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 15l2 2 4-4"/></svg>
+      <span>Passeport</span>
+    </button>
+  </nav>
+
+  <!-- Native Accessible Legal & RGPD Dialog -->
+  <dialog class="legal-dialog" id="legal-dialog" aria-labelledby="legal-title">
+    <h2 id="legal-title">Cadre OAD, Sources &amp; Charte Data-Agri</h2>
+    <p><strong>TerraRisk</strong> est un Outil d'Aide à la Décision (OAD) analytique indépendant, développé par Victor Crespin à l'ESA d'Angers (Concours Entrepreneuriat à Impact 2027).</p>
+    <ul>
+      <li><strong>Hors champ AMF / MIFID II / ORIAS :</strong> aucun conseil en investissement financier (CIF), aucune exécution ou transmission d'ordre, aucun fonds détenu, aucun courtage.</li>
+      <li><strong>Propriété exclusive (RGPD &amp; Data-Agri) :</strong> vos données sont calculées localement dans votre navigateur. Zéro transmission automatique à une banque ou coopérative (export PDF/JSON strictement volontaire).</li>
+      <li><strong>Transparence des sources :</strong> Arvalis, Terres Inovia, Idele INOSYS &amp; CAP'2ER, ADEME, PAC 2025, AESN, SYMBIOSE Normandie, Euronext / FranceAgriMer (cours de référence Déc. 2026).</li>
+    </ul>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-sec" id="btn-purge-data">Effacer mes données locales</button>
+      <button type="button" class="btn btn-primary" id="close-legal">Fermer</button>
     </div>
-  </div>
+  </dialog>
 
   <script src="app.js"></script>
 </body>

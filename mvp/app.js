@@ -1,7 +1,8 @@
 /* ==========================================================================
-   TerraRisk v3 — Moteur SaaS Interactif (100 % autonome, zéro dépendance JS)
-   Formules vérifiées Phases 2, 3 & 4 · Assolement live · Annuités éditables
+   TerraRisk v4 — Moteur SaaS OAD (Autonome, Hors-Ligne, Sécurisé XSS/CSP)
+   Formules vérifiées Phases 2, 3 & 4 · Assolement exact · Trajectoire 5 ans
    ========================================================================== */
+'use strict';
 
 const REF = {
   fc: { nTotal: 9.2, gnr: 3.16, stockProg: 0.35, stockAvance: 0.50, haiePgdh: 3.5, haieBois: 1.3 },
@@ -13,12 +14,12 @@ const REF = {
     primeBle: 12, primeColza: 18, primeLait1000: 15, bonifPretPct: 0.60
   },
   cultures: {
-    ble:      { nom: 'Blé tendre', rdt: 8.0, px: 205, n: 185, ift: 5.2, op: 420, str: 960, leg: false, col: '#10492E' },
-    colza:    { nom: 'Colza',      rdt: 3.8, px: 465, n: 165, ift: 6.4, op: 485, str: 960, leg: false, col: '#C88A2B' },
-    orge:     { nom: 'Orge',       rdt: 7.5, px: 190, n: 150, ift: 4.5, op: 380, str: 950, leg: false, col: '#64748B' },
-    mais:     { nom: 'Maïs grain', rdt: 9.5, px: 200, n: 155, ift: 2.6, op: 520, str: 990, leg: false, col: '#94A3B8' },
-    pois:     { nom: 'Pois',       rdt: 4.4, px: 245, n: 0,   ift: 4.1, op: 345, str: 920, leg: true,  col: '#2F8F5B' },
-    feverole: { nom: 'Féverole',   rdt: 4.2, px: 240, n: 0,   ift: 3.4, op: 325, str: 920, leg: true,  col: '#5CB882' }
+    ble:      { nom: 'Blé tendre', rdt: 8.0, px: 205, n: 185, ift: 5.2, op: 420, str: 960, leg: false, col: '#10253A' },
+    colza:    { nom: 'Colza',      rdt: 3.8, px: 465, n: 165, ift: 6.4, op: 485, str: 960, leg: false, col: '#B57B1C' },
+    orge:     { nom: 'Orge',       rdt: 7.5, px: 190, n: 150, ift: 4.5, op: 380, str: 950, leg: false, col: '#5A6772' },
+    mais:     { nom: 'Maïs grain', rdt: 9.5, px: 200, n: 155, ift: 2.6, op: 520, str: 990, leg: false, col: '#8E99A2' },
+    pois:     { nom: 'Pois',       rdt: 4.4, px: 245, n: 0,   ift: 4.1, op: 345, str: 920, leg: true,  col: '#0F5132' },
+    feverole: { nom: 'Féverole',   rdt: 4.2, px: 240, n: 0,   ift: 3.4, op: 325, str: 920, leg: true,  col: '#2D7A56' }
   },
   hist: [
     { p: '21-T1', ble: 225, colza: 465, azote: 295, soja: 410, lait: 342 },
@@ -48,6 +49,11 @@ const REF = {
   ]
 };
 
+const DEFAULT_PROFILES = {
+  plaine: { nom: 'Cas type Plaine de Caen', commune: 'Plaine de Caen / Falaise', annuites: 42000 },
+  bocage: { nom: 'Cas type Bocage Virois', commune: 'Bocage Virois (14)', annuites: 44000 }
+};
+
 const STATE = {
   farm: 'plaine',
   phase: 'an1_3',
@@ -62,13 +68,30 @@ const STATE = {
   stressRdt: 0,
   stressIntr: 0,
   customAnnuites: false,
+  isCustomized: false,
   farmProfiles: {
-    plaine: { nom: 'EARL Plaine de Caen', commune: 'Falaise (14700)', annuites: 42000 },
-    bocage: { nom: 'GAEC du Bocage Virois', commune: 'Vire Normandie (14500)', annuites: 44000 }
+    plaine: { ...DEFAULT_PROFILES.plaine },
+    bocage: { ...DEFAULT_PROFILES.bocage }
   },
   lastCalc: null,
   lastScore: null
 };
+
+/* ---------- SECURITY & FORMATTING HELPERS ---------- */
+function escHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function clampNum(val, min, max, fallback) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
 
 const fmtInt = (n) => Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
 const fmtEur = (n) => {
@@ -83,9 +106,31 @@ const fmtDec = (n, d = 1) => Number(n).toFixed(d).replace('.', ',');
 const fmtDscr = (r) => r.ebe < 0 ? '0,00× (Déficit)' : `${fmtDec(r.dscr, 2)}×`;
 const fmtDscrShort = (r) => r.ebe < 0 ? '0,00×' : `${fmtDec(r.dscr, 2)}×`;
 
+/* ---------- SEMANTIC SVG ICONS (ALWAYS PAIRED WITH TEXT) ---------- */
+const ICO = {
+  ok: '<svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+  warn: '<svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  danger: '<svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+  info: '<svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
+  offline: '<svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>',
+  online: '<svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>'
+};
+
+function icoForStatus(st) {
+  if (st === 'green' || st === 'ok') return ICO.ok;
+  if (st === 'orange' || st === 'warn') return ICO.warn;
+  if (st === 'red' || st === 'danger') return ICO.danger;
+  return ICO.info;
+}
+
+function noticeHtml(cls, bodyHtml) {
+  const roleAttr = cls === 'danger' ? ' role="alert"' : '';
+  return `<div class="notice ${cls}"${roleAttr}>${icoForStatus(cls)}<div>${bodyHtml}</div></div>`;
+}
+
 function roundToSum(items, target) {
   const floors = items.map(it => ({ ...it, fl: Math.floor(it.ha), rem: it.ha - Math.floor(it.ha) }));
-  let diff = Math.round(target) - floors.reduce((s, x) => s + x.fl, 0);
+  const diff = Math.round(target) - floors.reduce((s, x) => s + x.fl, 0);
   const order = [...floors].sort((a, b) => b.rem - a.rem);
   for (let i = 0; i < Math.abs(diff) && i < order.length; i++) {
     order[i].fl += diff > 0 ? 1 : -1;
@@ -107,13 +152,31 @@ function paintSliders() {
   });
 }
 
+function updateProvenanceBar() {
+  const srcEl = document.getElementById('prov-source');
+  if (srcEl) {
+    srcEl.classList.toggle('custom', STATE.isCustomized);
+    srcEl.innerHTML = STATE.isCustomized
+      ? `${ICO.ok}<span>Vos paramètres personnalisés (sauvegardés localement)</span>`
+      : `${ICO.info}<span>Cas type référentiel Calvados (Arvalis · Idele · PAC 2025)</span>`;
+  }
+  const netEl = document.getElementById('net-status');
+  if (netEl) {
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    netEl.classList.toggle('offline', offline);
+    netEl.innerHTML = offline
+      ? `${ICO.offline}<span>Mode hors-ligne actif · Calculs locaux complets (cours réf. Déc. 2026)</span>`
+      : `${ICO.online}<span>Calculs locaux · Cours de référence Déc. 2026 (hors flux temps réel)</span>`;
+  }
+}
+
 /* ---------- CALCUL PLAINE ---------- */
 function readPlaineInputs() {
   return {
-    sau: Number(document.getElementById('p-sau').value),
-    legPct: Number(document.getElementById('p-leg').value),
-    redN: Number(document.getElementById('p-azote').value),
-    redIft: Number(document.getElementById('p-ift').value),
+    sau: clampNum(document.getElementById('p-sau').value, 60, 320, 160),
+    legPct: clampNum(document.getElementById('p-leg').value, 0, 25, 17.5),
+    redN: clampNum(document.getElementById('p-azote').value, 0, 35, 25),
+    redIft: clampNum(document.getElementById('p-ift').value, 0, 40, 25),
     ecoSup: document.getElementById('p-eco').checked,
     pse: document.getElementById('p-pse').checked,
     filiere: document.getElementById('p-filiere').checked,
@@ -201,11 +264,11 @@ function calcPlaine(inp, phase, annOverride) {
   const annuites = annOverride || defaultAnn;
 
   const rotation = roundToSum([
-    { nom: 'Blé tendre', ha: asso.ble, col: '#10492E' },
-    { nom: 'Colza', ha: asso.colza, col: '#C88A2B' },
-    { nom: 'Orge', ha: asso.orge, col: '#64748B' },
-    { nom: 'Maïs grain', ha: asso.mais, col: '#9CA3AF' },
-    { nom: 'Légumineuses', ha: asso.pois + asso.feverole, col: '#2E8B57' }
+    { nom: 'Blé tendre', ha: asso.ble, col: '#10253A' },
+    { nom: 'Colza', ha: asso.colza, col: '#B57B1C' },
+    { nom: 'Orge', ha: asso.orge, col: '#5A6772' },
+    { nom: 'Maïs grain', ha: asso.mais, col: '#8E99A2' },
+    { nom: 'Légumineuses', ha: asso.pois + asso.feverole, col: '#0F5132' }
   ].filter(r => r.ha > 0.2), sau);
 
   return {
@@ -232,11 +295,11 @@ function calcPlaine(inp, phase, annOverride) {
 /* ---------- CALCUL BOCAGE ---------- */
 function readBocageInputs() {
   return {
-    sau: Number(document.getElementById('b-sau').value),
-    laitKL: Number(document.getElementById('b-lait').value),
-    haiesKm: Number(document.getElementById('b-haies').value),
-    redSoja: Number(document.getElementById('b-soja').value),
-    redN: Number(document.getElementById('b-azote').value),
+    sau: clampNum(document.getElementById('b-sau').value, 50, 220, 110),
+    laitKL: clampNum(document.getElementById('b-lait').value, 350, 1200, 700),
+    haiesKm: clampNum(document.getElementById('b-haies').value, 0, 18, 8),
+    redSoja: clampNum(document.getElementById('b-soja').value, 0, 75, 60),
+    redN: clampNum(document.getElementById('b-azote').value, 0, 45, 35),
     ecoSup: document.getElementById('b-eco').checked,
     bonusHaies: document.getElementById('b-bonushaies').checked,
     pse: document.getElementById('b-pse').checked,
@@ -316,10 +379,10 @@ function calcBocage(inp, phase, annOverride) {
   const haMaisEns = Math.round(sau * 0.23);
   const haCer = Math.max(0, sau - haPrairies - haMaisEns - haLegFourr);
   const rotation = [
-    { nom: 'Prairies perm.', ha: haPrairies, col: '#10492E' },
-    { nom: 'Maïs ensilage', ha: haMaisEns, col: '#C88A2B' },
-    { nom: 'Céréales paille', ha: haCer, col: '#64748B' },
-    { nom: 'Méteils protéiques', ha: haLegFourr, col: '#2E8B57' }
+    { nom: 'Prairies perm.', ha: haPrairies, col: '#10253A' },
+    { nom: 'Maïs ensilage', ha: haMaisEns, col: '#B57B1C' },
+    { nom: 'Céréales paille', ha: haCer, col: '#5A6772' },
+    { nom: 'Méteils protéiques', ha: haLegFourr, col: '#0F5132' }
   ].filter(r => r.ha > 0);
 
   return {
@@ -343,7 +406,7 @@ function calcBocage(inp, phase, annOverride) {
   };
 }
 
-/* ---------- STRESS-TESTS & SCORE ---------- */
+/* ---------- STRESS-TESTS, SCORE & TRAJECTOIRE 5 ANS ---------- */
 function evalStress(calc, tauxCouvPct, choc) {
   const couv = tauxCouvPct / 100;
   let margeChoc = 0;
@@ -364,7 +427,7 @@ function evalStress(calc, tauxCouvPct, choc) {
   const ebe = margeChoc + calc.dpb + calc.amortPourEBE;
   const dscr = Number((ebe / calc.annuites).toFixed(2));
   const statut = dscr >= 1.25 ? 'green' : (dscr >= 1.0 ? 'orange' : 'red');
-  const label = dscr >= 1.25 ? 'Bancable' : (dscr >= 1.0 ? 'Vigilance' : 'Ligne trésorerie');
+  const label = dscr >= 1.25 ? 'Bancable' : (dscr >= 1.0 ? 'Vigilance' : 'Ligne tampon');
   return { margeChoc, ebe, dscr, statut, label };
 }
 
@@ -428,13 +491,9 @@ function compute5YearTrajectory(calc) {
     cumTr += src.margeAvec;
     cumS0 += s0.margeAvec;
     cumRaw += src.margeHors;
-    years.push({
-      y, label: `An ${y}`,
-      anTr: src.margeAvec, anS0: s0.margeAvec, anRaw: src.margeHors,
-      cumTr, cumS0, cumRaw
-    });
+    years.push({ y, label: `An ${y}`, anTr: src.margeAvec, anS0: s0.margeAvec, anRaw: src.margeHors, cumTr, cumS0, cumRaw });
   }
-  return { years, gain5y: cumTr - cumS0, trouAn3: years[2].cumRaw, bonif5y: (c13.aidesDetail.find(a => a.nom === 'Prêt Vert')?.val || 0) * 5 };
+  return { years, gain5y: cumTr - cumS0, trouAn3: years[2].cumRaw };
 }
 
 function computeGreenFinancing(calc, s0) {
@@ -448,122 +507,17 @@ function computeGreenFinancing(calc, s0) {
   const gapMax = Math.max(0, calc.annuites - worstAll.u.ebe);
   const ligneVerte = defaults === 0 ? 0 : Math.max(5000, Math.round((gapSingle > 0 ? gapSingle : gapMax) / 5000) * 5000);
   const bonifAn = calc.aidesDetail.find(a => a.nom === 'Prêt Vert')?.val || 0;
-  return { defaults, ligneVerte, bonif5y: Math.round(bonifAn * 5), minDscr: Math.min(...res.map(x => x.u.dscr)), worstAll };
+  return { defaults, ligneVerte, bonif5y: Math.round(bonifAn * 5), minDscr: Math.min(...res.map(x => x.u.dscr)) };
 }
 
-/* ---------- TRAJECTOIRE 5 ANS SVG ---------- */
-function render5YearChart(calc) {
-  const box = document.getElementById('traj-svg');
-  const tt = document.getElementById('tt-traj');
-  const wrap = document.getElementById('traj-wrap');
-  if (!box) return;
-
-  const tr = compute5YearTrajectory(calc);
-  const ys = tr.years;
-  const deltaEl = document.getElementById('traj-delta');
-  if (deltaEl) {
-    deltaEl.textContent = `${fmtSigned(tr.gain5y)} vs S0 sur 5 ans`;
-    deltaEl.style.color = tr.gain5y >= 0 ? 'var(--forest)' : 'var(--red)';
-    deltaEl.style.fontWeight = '600';
-  }
-
-  const allVals = [0, ...ys.flatMap(d => [d.cumTr, d.cumS0, d.cumRaw])];
-  const rawMax = Math.max(...allVals, 40000);
-  const rawMin = Math.min(...allVals, -15000);
-  const span = rawMax - rawMin;
-  const stepV = span > 150000 ? 50000 : (span > 70000 ? 25000 : 15000);
-  const maxV = Math.ceil((rawMax * 1.12) / stepV) * stepV;
-  const minV = Math.floor((rawMin * 1.14) / stepV) * stepV;
-
-  const W = 680, H = 212, padL = 48, padR = 20, padT = 18, padB = 30;
-  const pW = W - padL - padR, pH = H - padT - padB;
-  const xS = i => padL + (i / 5) * pW;
-  const yS = v => padT + ((maxV - v) / (maxV - minV)) * pH;
-
-  const ptsTr = [{ x: 0, v: 0 }, ...ys.map((d, i) => ({ x: i + 1, v: d.cumTr }))];
-  const ptsS0 = [{ x: 0, v: 0 }, ...ys.map((d, i) => ({ x: i + 1, v: d.cumS0 }))];
-  const ptsRaw = [{ x: 0, v: 0 }, ...ys.map((d, i) => ({ x: i + 1, v: d.cumRaw }))];
-
-  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
-  for (let tv = minV; tv <= maxV; tv += stepV) {
-    const ty = yS(tv);
-    const z = tv === 0;
-    svg += `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="${z ? '#94A39B' : '#EAECE9'}" stroke-width="${z ? '1.2' : '1'}"/>`;
-    svg += `<text x="${padL - 8}" y="${(ty + 3.5).toFixed(1)}" text-anchor="end" font-size="10" font-family="Inter, sans-serif" font-weight="${z ? '600' : '500'}" fill="${z ? '#111815' : '#76807B'}">${tv === 0 ? '0' : Math.round(tv / 1000) + 'k'}</text>`;
-  }
-
-  // Highlight An 1-3 transition zone subtly
-  svg += `<rect x="${xS(0).toFixed(1)}" y="${padT}" width="${(xS(3) - xS(0)).toFixed(1)}" height="${pH}" fill="#F7F7F5" opacity="0.65"/>`;
-  svg += `<text x="${((xS(0) + xS(3)) / 2).toFixed(1)}" y="${padT + 12}" text-anchor="middle" font-size="9" font-weight="600" font-family="Inter, sans-serif" fill="#76807B">TRANSITION (AN 1–3)</text>`;
-  svg += `<text x="${((xS(3) + xS(5)) / 2).toFixed(1)}" y="${padT + 12}" text-anchor="middle" font-size="9" font-weight="600" font-family="Inter, sans-serif" fill="#10492E">STABILISÉ (AN 4–5)</text>`;
-
-  const pathOf = arr => 'M' + arr.map(p => `${xS(p.x).toFixed(1)},${yS(p.v).toFixed(1)}`).join(' L');
-  // Subtle green area under TerraRisk
-  svg += `<path d="${pathOf(ptsTr)} L${xS(5).toFixed(1)},${yS(0).toFixed(1)} L${xS(0).toFixed(1)},${yS(0).toFixed(1)} Z" fill="#10492E" opacity="0.06"/>`;
-  svg += `<path d="${pathOf(ptsRaw)}" fill="none" stroke="#B91C1C" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.8"/>`;
-  svg += `<path d="${pathOf(ptsS0)}" fill="none" stroke="#76807B" stroke-width="1.8" stroke-dasharray="5 4"/>`;
-  svg += `<path d="${pathOf(ptsTr)}" fill="none" stroke="#10492E" stroke-width="2.4" stroke-linejoin="round"/>`;
-
-  ptsTr.slice(1).forEach(p => {
-    svg += `<circle cx="${xS(p.x).toFixed(1)}" cy="${yS(p.v).toFixed(1)}" r="3.6" fill="#FFFFFF" stroke="#10492E" stroke-width="2"/>`;
-  });
-
-  // End value labels (collision-safe)
-  const lastTr = ys[4].cumTr, lastS0 = ys[4].cumS0;
-  const yTr = yS(lastTr), yS0 = yS(lastS0);
-  svg += `<text x="${(xS(5) - 4).toFixed(1)}" y="${(yTr - 8).toFixed(1)}" text-anchor="end" font-size="10" font-weight="700" font-family="Inter, sans-serif" fill="#10492E">${lastTr >= 0 ? '+' : ''}${Math.round(lastTr / 1000)}k €</text>`;
-  if (Math.abs(lastTr - lastS0) >= 500) {
-    const yS0Lbl = Math.abs(yTr - yS0) < 18 ? yS0 + 14 : yS0 - 7;
-    svg += `<text x="${(xS(5) - 4).toFixed(1)}" y="${yS0Lbl.toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="600" font-family="Inter, sans-serif" fill="#76807B">${lastS0 >= 0 ? '+' : ''}${Math.round(lastS0 / 1000)}k €</text>`;
-  }
-
-  ['T0', 'An 1', 'An 2', 'An 3', 'An 4', 'An 5'].forEach((lbl, i) => {
-    svg += `<text x="${xS(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="10" font-weight="500" font-family="Inter, sans-serif" fill="#4B5550">${lbl}</text>`;
-  });
-
-  svg += `<line id="traj-ch" x1="0" y1="${padT}" x2="0" y2="${padT + pH}" stroke="#111815" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>`;
-  svg += `<rect id="traj-hit" x="${padL}" y="${padT}" width="${pW}" height="${pH}" fill="transparent" style="cursor:crosshair;"/>`;
-  svg += `</svg>`;
-  box.innerHTML = svg;
-
-  document.getElementById('traj-legend').innerHTML = `
-    <span class="lg-i"><i class="lg-s" style="background:#10492E"></i>TerraRisk (${fmtSigned(lastTr)})</span>
-    <span class="lg-i"><i class="lg-s" style="background:#76807B"></i>S0 (${fmtSigned(lastS0)})</span>
-    <span class="lg-i"><i class="lg-s" style="background:#B91C1C"></i>Sans aides (An 3 : ${fmtSigned(tr.trouAn3)})</span>
-  `;
-
-  const hit = document.getElementById('traj-hit');
-  const ch = document.getElementById('traj-ch');
-  const svgEl = box.querySelector('svg');
-  hit.addEventListener('mousemove', e => {
-    const sr = svgEl.getBoundingClientRect();
-    const rx = ((e.clientX - sr.left) / sr.width) * W;
-    const idx = Math.max(1, Math.min(5, Math.round(((rx - padL) / pW) * 5)));
-    const d = ys[idx - 1];
-    const cx = xS(idx);
-    ch.setAttribute('x1', cx); ch.setAttribute('x2', cx); ch.setAttribute('opacity', '0.45');
-    tt.innerHTML = `<strong>${d.label} (cumulé hors DPB)</strong>
-      <div class="tt-n" style="color:#A7F3D0;">TerraRisk : ${fmtSigned(d.cumTr)} (${fmtSigned(d.anTr)}/an)</div>
-      <div>S0 subi : ${fmtSigned(d.cumS0)}</div>
-      <div style="color:#FCA5A5;">Sans aides : ${fmtSigned(d.cumRaw)}</div>`;
-    const wr = wrap.getBoundingClientRect();
-    tt.style.left = `${Math.max(92, Math.min(wr.width - 92, e.clientX - wr.left))}px`;
-    tt.style.top = `${Math.max(46, e.clientY - wr.top - 10)}px`;
-    tt.classList.add('show');
-  });
-  hit.addEventListener('mouseleave', () => {
-    ch.setAttribute('opacity', '0'); tt.classList.remove('show');
-  });
-}
-
-/* ---------- WATERFALL SVG (ROUND TICKS + HOVER TOOLTIP) ---------- */
+/* ---------- WATERFALL SVG (HIGH CONTRAST) ---------- */
 function renderWaterfall(calc, boxId, ttId) {
   const box = document.getElementById(boxId);
   const tt = document.getElementById(ttId);
   if (!box) return;
 
   const items = [
-    { lbl: 'Marge brute', val: calc.margeHors, type: 'start', tag: 'Avant aides' },
+    { lbl: 'Avant aides', val: calc.margeHors, type: 'start', tag: 'Marge brute' },
     ...calc.aidesDetail.filter(a => Math.round(a.val) > 0).map(a => ({ lbl: a.nom, val: a.val, type: 'add', tag: a.tag })),
     { lbl: 'Marge nette', val: calc.margeAvec, type: 'total', tag: 'TerraRisk' }
   ];
@@ -582,25 +536,25 @@ function renderWaterfall(calc, boxId, ttId) {
   const maxV = Math.ceil((Math.max(...ys, 15000) * 1.12) / tStep) * tStep;
   const minV = Math.floor((Math.min(...ys, -5000) * 1.16) / tStep) * tStep;
 
-  const W = 720, H = 248, padL = 46, padR = 14, padT = 22, padB = 34;
+  const W = 720, H = 252, padL = 48, padR = 14, padT = 22, padB = 34;
   const pW = W - padL - padR, pH = H - padT - padB;
   const yS = v => padT + ((maxV - v) / (maxV - minV)) * pH;
   const step = pW / bars.length;
   const bw = Math.min(52, step * 0.54);
 
-  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Graphique cascade des aides environnementales et de la marge nette">`;
   for (let tv = minV; tv <= maxV; tv += tStep) {
     const ty = yS(tv);
     const z = tv === 0;
-    svg += `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="${z ? '#94A39B' : '#EAECE9'}" stroke-width="${z ? '1.2' : '1'}"/>`;
-    svg += `<text x="${padL - 8}" y="${(ty + 3.5).toFixed(1)}" text-anchor="end" font-size="10" font-family="Inter, sans-serif" font-weight="${z ? '600' : '500'}" fill="${z ? '#111815' : '#76807B'}">${tv === 0 ? '0' : (tv / 1000) + 'k'}</text>`;
+    svg += `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="${z ? '#7C858B' : '#E5E4DE'}" stroke-width="${z ? '1.3' : '1'}"/>`;
+    svg += `<text x="${padL - 8}" y="${(ty + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" font-family="Source Sans 3, sans-serif" font-weight="${z ? '700' : '600'}" fill="${z ? '#14191D' : '#4D575E'}">${tv === 0 ? '0' : (tv / 1000) + 'k'}</text>`;
   }
 
   for (let i = 0; i < bars.length - 1; i++) {
     const x1 = padL + i * step + step / 2 + bw / 2;
     const x2 = padL + (i + 1) * step + step / 2 - bw / 2;
     const yc = yS(bars[i].end);
-    svg += `<line x1="${x1.toFixed(1)}" y1="${yc.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${yc.toFixed(1)}" stroke="#D4D9D5" stroke-width="1" stroke-dasharray="3 3"/>`;
+    svg += `<line x1="${x1.toFixed(1)}" y1="${yc.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${yc.toFixed(1)}" stroke="#B9B7AE" stroke-width="1" stroke-dasharray="3 3"/>`;
   }
 
   bars.forEach((b, i) => {
@@ -608,16 +562,16 @@ function renderWaterfall(calc, boxId, ttId) {
     const top = yS(Math.max(b.y0, b.y1));
     const bot = yS(Math.min(b.y0, b.y1));
     const h = Math.max(4, bot - top);
-    let fill = '#16794B';
-    if (b.type === 'start') fill = b.val < 0 ? '#B91C1C' : '#4B5550';
-    if (b.type === 'total') fill = b.val >= 0 ? '#111815' : '#B91C1C';
+    let fill = '#0F5132';
+    if (b.type === 'start') fill = b.val < 0 ? '#9B1C1C' : '#4D575E';
+    if (b.type === 'total') fill = b.val >= 0 ? '#10253A' : '#9B1C1C';
 
     svg += `<g class="wf-g" data-i="${i}" style="cursor:pointer;">`;
-    svg += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${fill}" opacity="0.92"/>`;
+    svg += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${fill}" opacity="0.94"/>`;
     const vt = b.type === 'add' ? `+${(b.val / 1000).toFixed(1)}k` : `${(b.val / 1000).toFixed(1)}k`;
-    const ly = b.val < 0 && b.type !== 'add' ? bot + 13 : top - 6;
-    svg += `<text x="${cx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="10.2" font-weight="600" font-family="Inter, sans-serif" fill="${fill}">${vt}</text>`;
-    svg += `<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="10" font-weight="500" font-family="Inter, sans-serif" fill="#4B5550">${b.lbl}</text>`;
+    const ly = b.val < 0 && b.type !== 'add' ? bot + 14 : top - 6;
+    svg += `<text x="${cx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="10.8" font-weight="700" font-family="Source Sans 3, sans-serif" fill="${fill}">${vt}</text>`;
+    svg += `<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="10.5" font-weight="600" font-family="Source Sans 3, sans-serif" fill="#374147">${b.lbl}</text>`;
     svg += `</g>`;
   });
   svg += `</svg>`;
@@ -629,22 +583,123 @@ function renderWaterfall(calc, boxId, ttId) {
       const b = bars[Number(g.dataset.i)];
       g.querySelector('rect').setAttribute('opacity', '1');
       const unit = calc.type === 'plaine' ? `${Math.round(b.val / calc.sau)} €/ha` : `${Math.round(b.val / calc.volKL)} €/kL`;
-      tt.innerHTML = `<strong>${b.lbl} · ${b.tag}</strong><div class="tt-n">${fmtSigned(b.val)} / an</div><div style="opacity:0.78;">${unit}</div>`;
+      tt.innerHTML = `<strong>${escHtml(b.lbl)} · ${escHtml(b.tag)}</strong><div class="tt-n">${fmtSigned(b.val)} / an</div><div style="opacity:0.85;">${unit}</div>`;
       tt.classList.add('show');
     });
     g.addEventListener('mousemove', e => {
       const r = wrap.getBoundingClientRect();
-      tt.style.left = `${Math.max(80, Math.min(r.width - 80, e.clientX - r.left))}px`;
-      tt.style.top = `${Math.max(44, e.clientY - r.top - 8)}px`;
+      tt.style.left = `${Math.max(85, Math.min(r.width - 85, e.clientX - r.left))}px`;
+      tt.style.top = `${Math.max(46, e.clientY - r.top - 8)}px`;
     });
     g.addEventListener('mouseleave', () => {
-      g.querySelector('rect').setAttribute('opacity', '0.92');
+      g.querySelector('rect').setAttribute('opacity', '0.94');
       tt.classList.remove('show');
     });
   });
 }
 
-/* ---------- ROTATION / LAND-USE BAR ---------- */
+/* ---------- TRAJECTOIRE 5 ANS SVG ---------- */
+function render5YearChart(calc) {
+  const box = document.getElementById('traj-svg');
+  const tt = document.getElementById('tt-traj');
+  const wrap = document.getElementById('traj-wrap');
+  if (!box) return;
+
+  const tr = compute5YearTrajectory(calc);
+  const ys = tr.years;
+  const deltaEl = document.getElementById('traj-delta');
+  if (deltaEl) {
+    deltaEl.textContent = `${fmtSigned(tr.gain5y)} vs S0 sur 5 ans`;
+    deltaEl.style.color = tr.gain5y >= 0 ? 'var(--ok)' : 'var(--danger)';
+  }
+
+  const allVals = [0, ...ys.flatMap(d => [d.cumTr, d.cumS0, d.cumRaw])];
+  const rawMax = Math.max(...allVals, 40000);
+  const rawMin = Math.min(...allVals, -15000);
+  const span = rawMax - rawMin;
+  const stepV = span > 150000 ? 50000 : (span > 70000 ? 25000 : 15000);
+  const maxV = Math.ceil((rawMax * 1.12) / stepV) * stepV;
+  const minV = Math.floor((rawMin * 1.14) / stepV) * stepV;
+
+  const W = 680, H = 216, padL = 50, padR = 20, padT = 18, padB = 30;
+  const pW = W - padL - padR, pH = H - padT - padB;
+  const xS = i => padL + (i / 5) * pW;
+  const yS = v => padT + ((maxV - v) / (maxV - minV)) * pH;
+
+  const ptsTr = [{ x: 0, v: 0 }, ...ys.map((d, i) => ({ x: i + 1, v: d.cumTr }))];
+  const ptsS0 = [{ x: 0, v: 0 }, ...ys.map((d, i) => ({ x: i + 1, v: d.cumS0 }))];
+  const ptsRaw = [{ x: 0, v: 0 }, ...ys.map((d, i) => ({ x: i + 1, v: d.cumRaw }))];
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Projection cumulée de trésorerie sur 5 ans">`;
+  for (let tv = minV; tv <= maxV; tv += stepV) {
+    const ty = yS(tv);
+    const z = tv === 0;
+    svg += `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="${z ? '#7C858B' : '#E5E4DE'}" stroke-width="${z ? '1.3' : '1'}"/>`;
+    svg += `<text x="${padL - 8}" y="${(ty + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" font-family="Source Sans 3, sans-serif" font-weight="${z ? '700' : '600'}" fill="${z ? '#14191D' : '#4D575E'}">${tv === 0 ? '0' : Math.round(tv / 1000) + 'k'}</text>`;
+  }
+
+  svg += `<rect x="${xS(0).toFixed(1)}" y="${padT}" width="${(xS(3) - xS(0)).toFixed(1)}" height="${pH}" fill="#F1F0EC" opacity="0.65"/>`;
+  svg += `<text x="${((xS(0) + xS(3)) / 2).toFixed(1)}" y="${padT + 13}" text-anchor="middle" font-size="9.5" font-weight="700" font-family="Source Sans 3, sans-serif" fill="#4D575E">TRANSITION (AN 1–3)</text>`;
+  svg += `<text x="${((xS(3) + xS(5)) / 2).toFixed(1)}" y="${padT + 13}" text-anchor="middle" font-size="9.5" font-weight="700" font-family="Source Sans 3, sans-serif" fill="#0F5132">STABILISÉ (AN 4–5)</text>`;
+
+  const pathOf = arr => 'M' + arr.map(p => `${xS(p.x).toFixed(1)},${yS(p.v).toFixed(1)}`).join(' L');
+  svg += `<path d="${pathOf(ptsTr)} L${xS(5).toFixed(1)},${yS(0).toFixed(1)} L${xS(0).toFixed(1)},${yS(0).toFixed(1)} Z" fill="#0F5132" opacity="0.07"/>`;
+  svg += `<path d="${pathOf(ptsRaw)}" fill="none" stroke="#9B1C1C" stroke-width="1.8" stroke-dasharray="3 3"/>`;
+  svg += `<path d="${pathOf(ptsS0)}" fill="none" stroke="#4D575E" stroke-width="2" stroke-dasharray="5 4"/>`;
+  svg += `<path d="${pathOf(ptsTr)}" fill="none" stroke="#0F5132" stroke-width="2.6" stroke-linejoin="round"/>`;
+
+  ptsTr.slice(1).forEach(p => {
+    svg += `<circle cx="${xS(p.x).toFixed(1)}" cy="${yS(p.v).toFixed(1)}" r="4" fill="#FFFFFF" stroke="#0F5132" stroke-width="2.2"/>`;
+  });
+
+  const lastTr = ys[4].cumTr, lastS0 = ys[4].cumS0;
+  const yTr = yS(lastTr), yS0 = yS(lastS0);
+  svg += `<text x="${(xS(5) - 4).toFixed(1)}" y="${(yTr - 9).toFixed(1)}" text-anchor="end" font-size="10.8" font-weight="700" font-family="Source Sans 3, sans-serif" fill="#0F5132">${lastTr >= 0 ? '+' : ''}${Math.round(lastTr / 1000)}k €</text>`;
+  if (Math.abs(lastTr - lastS0) >= 500) {
+    const yS0Lbl = Math.abs(yTr - yS0) < 18 ? yS0 + 15 : yS0 - 8;
+    svg += `<text x="${(xS(5) - 4).toFixed(1)}" y="${yS0Lbl.toFixed(1)}" text-anchor="end" font-size="10" font-weight="700" font-family="Source Sans 3, sans-serif" fill="#4D575E">${lastS0 >= 0 ? '+' : ''}${Math.round(lastS0 / 1000)}k €</text>`;
+  }
+
+  ['T0', 'An 1', 'An 2', 'An 3', 'An 4', 'An 5'].forEach((lbl, i) => {
+    svg += `<text x="${xS(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="10.5" font-weight="600" font-family="Source Sans 3, sans-serif" fill="#374147">${lbl}</text>`;
+  });
+
+  svg += `<line id="traj-ch" x1="0" y1="${padT}" x2="0" y2="${padT + pH}" stroke="#14191D" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>`;
+  svg += `<rect id="traj-hit" x="${padL}" y="${padT}" width="${pW}" height="${pH}" fill="transparent" style="cursor:crosshair;"/>`;
+  svg += `</svg>`;
+  box.innerHTML = svg;
+
+  document.getElementById('traj-legend').innerHTML = `
+    <span class="lg-i"><i class="lg-s" style="background:#0F5132"></i>TerraRisk (${fmtSigned(lastTr)})</span>
+    <span class="lg-i"><i class="lg-s" style="background:#4D575E"></i>S0 (${fmtSigned(lastS0)})</span>
+    <span class="lg-i"><i class="lg-s" style="background:#9B1C1C"></i>Sans aides (An 3 : ${fmtSigned(tr.trouAn3)})</span>
+  `;
+
+  const hit = document.getElementById('traj-hit');
+  const ch = document.getElementById('traj-ch');
+  const svgEl = box.querySelector('svg');
+  hit.addEventListener('mousemove', e => {
+    const sr = svgEl.getBoundingClientRect();
+    const rx = ((e.clientX - sr.left) / sr.width) * W;
+    const idx = Math.max(1, Math.min(5, Math.round(((rx - padL) / pW) * 5)));
+    const d = ys[idx - 1];
+    const cx = xS(idx);
+    ch.setAttribute('x1', cx); ch.setAttribute('x2', cx); ch.setAttribute('opacity', '0.5');
+    tt.innerHTML = `<strong>${d.label} (cumulé hors DPB)</strong>
+      <div class="tt-n" style="color:#C5E6D3;">TerraRisk : ${fmtSigned(d.cumTr)} (${fmtSigned(d.anTr)}/an)</div>
+      <div>S0 subi : ${fmtSigned(d.cumS0)}</div>
+      <div style="color:#FBC5C5;">Sans aides : ${fmtSigned(d.cumRaw)}</div>`;
+    const wr = wrap.getBoundingClientRect();
+    tt.style.left = `${Math.max(96, Math.min(wr.width - 96, e.clientX - wr.left))}px`;
+    tt.style.top = `${Math.max(48, e.clientY - wr.top - 10)}px`;
+    tt.classList.add('show');
+  });
+  hit.addEventListener('mouseleave', () => {
+    ch.setAttribute('opacity', '0'); tt.classList.remove('show');
+  });
+}
+
+/* ---------- ROTATION BAR ---------- */
 function renderRotation(calc) {
   const tot = calc.rotation.reduce((s, r) => s + r.ha, 0) || 1;
   document.getElementById('rot-title').textContent = calc.type === 'plaine' ? 'Assolement & couverts' : 'Occupation du sol & bocage';
@@ -653,23 +708,23 @@ function renderRotation(calc) {
     : `${calc.sau} ha · ${fmtDec(calc.haiesKm)} km haies (${Math.round((calc.haiesKm * 1000) / calc.sau)} m/ha)`;
 
   document.getElementById('rot-bar').innerHTML = calc.rotation
-    .map(r => `<div class="rot-seg" style="width:${((r.ha / tot) * 100).toFixed(1)}%;background:${r.col};" title="${r.nom} : ${Math.round(r.ha)} ha"></div>`)
+    .map(r => `<div class="rot-seg" style="width:${((r.ha / tot) * 100).toFixed(1)}%;background:${r.col};" title="${escHtml(r.nom)} : ${Math.round(r.ha)} ha"></div>`)
     .join('');
 
   document.getElementById('rot-legend').innerHTML = calc.rotation
-    .map(r => `<span class="rot-item"><i class="rot-dot" style="background:${r.col};"></i>${r.nom} : <strong>${Math.round(r.ha)} ha</strong> (${Math.round((r.ha / tot) * 100)} %)</span>`)
+    .map(r => `<span class="rot-item"><i class="rot-dot" style="background:${r.col};"></i>${escHtml(r.nom)} : <strong>${Math.round(r.ha)} ha</strong> (${Math.round((r.ha / tot) * 100)} %)</span>`)
     .join('');
 }
 
-/* ---------- MARKET CHART 2021-2026 + LIVE SIMULATED PRICE LINE ---------- */
+/* ---------- MARKET CHART 2021-2026 ---------- */
 function renderMarketChart(calc) {
   const sKey = STATE.marketSeries;
   const metaMap = {
-    ble:   { titre: 'Blé MATIF', unite: '€/t', color: '#111815', base: -22, pm: calc.type === 'plaine' ? calc.pmApres : null, sim: calc.type === 'plaine' ? STATE.radarPrixPlaine : null },
-    colza: { titre: 'Colza MATIF', unite: '€/t', color: '#10492E', base: -20, pm: null, sim: null },
-    azote: { titre: 'Ammonitrate 33,5 % (MACF)', unite: '€/t', color: '#B91C1C', base: 0, pm: null, sim: null },
-    lait:  { titre: 'Lait standard France', unite: '€/1 000 L', color: '#10492E', base: 0, pm: calc.type === 'bocage' ? calc.pmApres : null, sim: calc.type === 'bocage' ? STATE.radarPrixBocage : null },
-    soja:  { titre: 'Tourteau soja Montoir', unite: '€/t', color: '#B45309', base: 0, pm: null, sim: null }
+    ble:   { titre: 'Blé MATIF', unite: '€/t', color: '#10253A', base: -22, pm: calc.type === 'plaine' ? calc.pmApres : null, sim: calc.type === 'plaine' ? STATE.radarPrixPlaine : null },
+    colza: { titre: 'Colza MATIF', unite: '€/t', color: '#0F5132', base: -20, pm: null, sim: null },
+    azote: { titre: 'Ammonitrate 33,5 % (MACF)', unite: '€/t', color: '#9B1C1C', base: 0, pm: null, sim: null },
+    lait:  { titre: 'Lait standard France', unite: '€/1 000 L', color: '#10253A', base: 0, pm: calc.type === 'bocage' ? calc.pmApres : null, sim: calc.type === 'bocage' ? STATE.radarPrixBocage : null },
+    soja:  { titre: 'Tourteau soja Montoir', unite: '€/t', color: '#8A3E05', base: 0, pm: null, sim: null }
   };
   const m = metaMap[sKey];
   const vals = REF.hist.map(x => x[sKey]);
@@ -680,55 +735,54 @@ function renderMarketChart(calc) {
   const maxV = Math.ceil((rawMax + yStep * 0.25) / yStep) * yStep;
   const minV = Math.max(0, Math.floor((rawMin - yStep * 0.25) / yStep) * yStep);
 
-  const W = 610, H = 252, padL = 46, padR = 16, padT = 20, padB = 30;
+  const W = 610, H = 256, padL = 48, padR = 16, padT = 20, padB = 30;
   const pW = W - padL - padR, pH = H - padT - padB;
   const xS = i => padL + (i / (REF.hist.length - 1)) * pW;
   const yS = v => padT + ((maxV - v) / (maxV - minV)) * pH;
 
-  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
-    <defs><linearGradient id="mg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${m.color}" stop-opacity="0.11"/><stop offset="100%" stop-color="${m.color}" stop-opacity="0"/></linearGradient></defs>`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Historique trimestriel ${escHtml(m.titre)} 2021 à 2026">
+    <defs><linearGradient id="mg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${m.color}" stop-opacity="0.12"/><stop offset="100%" stop-color="${m.color}" stop-opacity="0"/></linearGradient></defs>`;
 
   for (let tv = minV; tv <= maxV; tv += yStep) {
     const ty = yS(tv);
-    svg += `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="#EAECE9" stroke-width="1"/>`;
-    svg += `<text x="${padL - 8}" y="${(ty + 3.5).toFixed(1)}" text-anchor="end" font-size="10" font-family="Inter, sans-serif" fill="#76807B">${tv}</text>`;
+    svg += `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="#E5E4DE" stroke-width="1"/>`;
+    svg += `<text x="${padL - 8}" y="${(ty + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" font-weight="600" font-family="Source Sans 3, sans-serif" fill="#4D575E">${tv}</text>`;
   }
 
   if (m.pm) {
     const yPm = yS(m.pm);
-    svg += `<rect x="${padL}" y="${padT}" width="${pW}" height="${Math.max(0, yPm - padT).toFixed(1)}" fill="#EDF6F1" opacity="0.65"/>`;
-    svg += `<line x1="${padL}" y1="${yPm.toFixed(1)}" x2="${W - padR}" y2="${yPm.toFixed(1)}" stroke="#B45309" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+    svg += `<rect x="${padL}" y="${padT}" width="${pW}" height="${Math.max(0, yPm - padT).toFixed(1)}" fill="#EAF5EE" opacity="0.65"/>`;
+    svg += `<line x1="${padL}" y1="${yPm.toFixed(1)}" x2="${W - padR}" y2="${yPm.toFixed(1)}" stroke="#8A3E05" stroke-width="1.6" stroke-dasharray="5 4"/>`;
   }
-
   if (m.sim) {
     const ySim = yS(m.sim);
-    svg += `<line x1="${padL}" y1="${ySim.toFixed(1)}" x2="${W - padR}" y2="${ySim.toFixed(1)}" stroke="#10492E" stroke-width="1.3" stroke-dasharray="2 3" opacity="0.75"/>`;
+    svg += `<line x1="${padL}" y1="${ySim.toFixed(1)}" x2="${W - padR}" y2="${ySim.toFixed(1)}" stroke="#10253A" stroke-width="1.4" stroke-dasharray="2 3" opacity="0.8"/>`;
   }
 
   const pts = vals.map((v, i) => `${xS(i).toFixed(1)},${yS(v).toFixed(1)}`);
   svg += `<path d="M${xS(0).toFixed(1)},${(padT + pH).toFixed(1)} L${pts.join(' L')} L${xS(vals.length - 1).toFixed(1)},${(padT + pH).toFixed(1)} Z" fill="url(#mg)"/>`;
-  svg += `<path d="M${pts.join(' L')}" fill="none" stroke="${m.color}" stroke-width="2.1" stroke-linejoin="round"/>`;
+  svg += `<path d="M${pts.join(' L')}" fill="none" stroke="${m.color}" stroke-width="2.2" stroke-linejoin="round"/>`;
   if (netVals) {
     const nPts = netVals.map((v, i) => `${xS(i).toFixed(1)},${yS(v).toFixed(1)}`);
-    svg += `<path d="M${nPts.join(' L')}" fill="none" stroke="#16794B" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+    svg += `<path d="M${nPts.join(' L')}" fill="none" stroke="#0F5132" stroke-width="2" stroke-dasharray="4 3"/>`;
   }
 
   if (m.pm) {
     const yPm = yS(m.pm);
     const pt = `Point mort : ${fmtDec(m.pm)} ${m.unite}`;
-    const pw = Math.max(148, pt.length * 6.3);
+    const pw = Math.max(154, pt.length * 6.5);
     const py = Math.max(padT + 3, yPm - 24);
-    svg += `<rect x="${padL + 6}" y="${py.toFixed(1)}" width="${pw.toFixed(1)}" height="19" rx="5" fill="#FEF7EC" stroke="#E5B976" stroke-width="1"/>`;
-    svg += `<text x="${padL + 13}" y="${(py + 13).toFixed(1)}" font-size="9.8" font-weight="600" font-family="Inter, sans-serif" fill="#9A4809">${pt}</text>`;
+    svg += `<rect x="${padL + 6}" y="${py.toFixed(1)}" width="${pw.toFixed(1)}" height="20" rx="5" fill="#FCF3E3" stroke="#E8C68D" stroke-width="1"/>`;
+    svg += `<text x="${padL + 13}" y="${(py + 14).toFixed(1)}" font-size="10.2" font-weight="700" font-family="Source Sans 3, sans-serif" fill="#8A3E05">${pt}</text>`;
   }
 
   REF.hist.forEach((h, i) => {
     if (i % 4 === 0 || i === REF.hist.length - 1) {
-      svg += `<text x="${xS(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="9.5" font-family="Inter, sans-serif" fill="#76807B">${h.p}</text>`;
+      svg += `<text x="${xS(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="10" font-weight="600" font-family="Source Sans 3, sans-serif" fill="#4D575E">${h.p}</text>`;
     }
   });
 
-  svg += `<line id="mkt-ch" x1="0" y1="${padT}" x2="0" y2="${padT + pH}" stroke="#111815" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>`;
+  svg += `<line id="mkt-ch" x1="0" y1="${padT}" x2="0" y2="${padT + pH}" stroke="#14191D" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>`;
   svg += `<circle id="mkt-dot" cx="0" cy="0" r="4.5" fill="#FFFFFF" stroke="${m.color}" stroke-width="2.2" opacity="0"/>`;
   svg += `<rect id="mkt-hit" x="${padL}" y="${padT}" width="${pW}" height="${pH}" fill="transparent" style="cursor:crosshair;"/>`;
   svg += `</svg>`;
@@ -739,10 +793,10 @@ function renderMarketChart(calc) {
   box.innerHTML = svg;
 
   document.getElementById('mkt-legend').innerHTML = `
-    <span class="lg-i"><i class="lg-s" style="background:${m.color}"></i>${m.titre}</span>
-    ${netVals ? `<span class="lg-i"><i class="lg-s" style="background:#16794B"></i>Net ferme Calvados (${m.base} €/t)</span>` : ''}
-    ${m.pm ? `<span class="lg-i"><i class="lg-s" style="background:#B45309"></i>Point mort (${fmtDec(m.pm)} ${m.unite})</span>` : ''}
-    ${m.sim ? `<span class="lg-i"><i class="lg-s" style="background:#10492E"></i>Simulé (${m.sim} ${m.unite})</span>` : ''}
+    <span class="lg-i"><i class="lg-s" style="background:${m.color}"></i>${escHtml(m.titre)}</span>
+    ${netVals ? `<span class="lg-i"><i class="lg-s" style="background:#0F5132"></i>Net ferme Calvados (${m.base} €/t)</span>` : ''}
+    ${m.pm ? `<span class="lg-i"><i class="lg-s" style="background:#8A3E05"></i>Point mort (${fmtDec(m.pm)} ${m.unite})</span>` : ''}
+    ${m.sim ? `<span class="lg-i"><i class="lg-s" style="background:#10253A"></i>Simulé (${m.sim} ${m.unite})</span>` : ''}
   `;
 
   const hit = document.getElementById('mkt-hit');
@@ -755,13 +809,13 @@ function renderMarketChart(calc) {
     const rx = ((e.clientX - sr.left) / sr.width) * W;
     const idx = Math.max(0, Math.min(REF.hist.length - 1, Math.round(((rx - padL) / pW) * (REF.hist.length - 1))));
     const cx = xS(idx), val = vals[idx], netV = netVals ? netVals[idx] : val;
-    ch.setAttribute('x1', cx); ch.setAttribute('x2', cx); ch.setAttribute('opacity', '0.45');
+    ch.setAttribute('x1', cx); ch.setAttribute('x2', cx); ch.setAttribute('opacity', '0.5');
     dot.setAttribute('cx', cx); dot.setAttribute('cy', yS(val)); dot.setAttribute('opacity', '1');
     const dm = m.pm ? netV - m.pm : null;
-    tt.innerHTML = `<strong>${REF.hist[idx].p}</strong><div class="tt-n">${val} ${m.unite}</div>${netVals ? `<div>Net ferme : ${netV} ${m.unite}</div>` : ''}${dm !== null ? `<div style="color:${dm >= 0 ? '#A7F3D0' : '#FCA5A5'};">${dm >= 0 ? '+' : ''}${fmtDec(dm)} vs point mort</div>` : ''}`;
+    tt.innerHTML = `<strong>${REF.hist[idx].p}</strong><div class="tt-n">${val} ${m.unite}</div>${netVals ? `<div>Net ferme : ${netV} ${m.unite}</div>` : ''}${dm !== null ? `<div style="color:${dm >= 0 ? '#C5E6D3' : '#FBC5C5'};">${dm >= 0 ? '+' : ''}${fmtDec(dm)} vs point mort</div>` : ''}`;
     const wr = wrap.getBoundingClientRect();
-    tt.style.left = `${Math.max(80, Math.min(wr.width - 80, e.clientX - wr.left))}px`;
-    tt.style.top = `${Math.max(44, e.clientY - wr.top - 10)}px`;
+    tt.style.left = `${Math.max(85, Math.min(wr.width - 85, e.clientX - wr.left))}px`;
+    tt.style.top = `${Math.max(46, e.clientY - wr.top - 10)}px`;
     tt.classList.add('show');
   });
   hit.addEventListener('mouseleave', () => {
@@ -779,7 +833,7 @@ function renderRadarAndAlerts(calc) {
   if (calc.type === 'plaine') {
     const px = STATE.radarPrixPlaine, pm = calc.pmApres;
     const paliers = [
-      { tr: 'Palier 1 (20 %)', cum: 20, s: pm + 15, out: 'Prix ferme coopérative (Agrial)' },
+      { tr: 'Palier 1 (20 %)', cum: 20, s: pm + 15, out: 'Prix ferme coopérative' },
       { tr: 'Palier 2 (+20 %)', cum: 40, s: pm + 30, out: 'Prix ferme ou prix moyen' },
       { tr: 'Palier 3 (+20 %)', cum: 60, s: pm + 45, out: 'Prix ferme ou PMG' },
       { tr: 'Palier 4 (+20 %)', cum: 80, s: pm + 65, out: 'Plafond 80 % avant moisson' }
@@ -796,10 +850,12 @@ function renderRadarAndAlerts(calc) {
     }
     alerts.push({ cls: 'warn', txt: `<strong>Azote MACF (560 €/t · ${azStats.pct}e perc.)</strong> — Fractionner les achats ; baisse structurelle de -${Math.round(calc.nBaissePct)} % active.` });
 
-    tbl = `<table><thead><tr><th>Tranche</th><th class="r">Seuil net</th><th class="r">Cumul</th><th>Statut</th><th>Contrat</th></tr></thead><tbody>`;
+    tbl = `<table><thead><tr><th>Tranche</th><th class="r">Seuil net</th><th class="r">Cumul</th><th>Statut</th><th>Contrat physique</th></tr></thead><tbody>`;
     paliers.forEach(p => {
       const done = STATE.radarCouv >= p.cum, reached = px >= p.s;
-      const st = done ? `<span class="tag-txt green">Couvert</span>` : (reached ? `<span class="tag-txt orange">À sécuriser</span>` : `<span class="tag-txt muted">En veille</span>`);
+      const st = done
+        ? `<span class="tag-txt green">${ICO.ok}Couvert</span>`
+        : (reached ? `<span class="tag-txt orange">${ICO.warn}À sécuriser</span>` : `<span class="tag-txt muted">En veille</span>`);
       tbl += `<tr><td><strong>${p.tr}</strong></td><td class="r">${fmtDec(p.s)} €/t</td><td class="r">${p.cum} %</td><td>${st}</td><td>${p.out}</td></tr>`;
     });
     tbl += `</tbody></table>`;
@@ -817,17 +873,17 @@ function renderRadarAndAlerts(calc) {
     tbl = `<table><thead><tr><th>Poste Bocage</th><th>Repère Déc. 2026</th><th>Action TerraRisk</th></tr></thead><tbody>
       <tr><td><strong>Lait livré (${Math.round(calc.volKL)} kL)</strong></td><td class="num">${px} €/kL vs PM ${fmtDec(pm)} €</td><td>Contrat EGalim indexé IPAMPA + Prime Scope 3</td></tr>
       <tr><td><strong>Tourteau soja</strong></td><td class="num">462 €/t (${sjStats.pct}e perc.)</td><td>Substitution physique par méteils (-${fmtDec(calc.sojaEviteT)} t/an)</td></tr>
-      <tr><td><strong>Sécheresse</strong></td><td>Risque fourrage estival</td><td>Ligne verte 15 k€ + ${calc.haiesKm} km haies (SYMBIOSE)</td></tr>
+      <tr><td><strong>Sécheresse</strong></td><td>Risque fourrage estival</td><td>Ligne verte calibrée + ${calc.haiesKm} km haies (SYMBIOSE)</td></tr>
     </tbody></table>`;
   }
 
-  const html = alerts.map(a => `<div class="notice ${a.cls}"><span>${a.txt}</span></div>`).join('');
+  const html = alerts.map(a => noticeHtml(a.cls, a.txt)).join('');
   document.getElementById('radar-alerts').innerHTML = html;
   document.getElementById('ov-alerts').innerHTML = html;
   document.getElementById('paliers-tbl').innerHTML = tbl;
 }
 
-/* ---------- STRESS-TESTS & COMPARATIVE S0 vs TERRARISK BARS ---------- */
+/* ---------- STRESS-TESTS & COMPARATIVE BARS ---------- */
 function renderStress(calc) {
   const s0 = getS0Calc(calc);
   const live = {
@@ -838,10 +894,10 @@ function renderStress(calc) {
   const gain = rUL.ebe - r0L.ebe;
   const cls = rUL.statut === 'green' ? 'ok' : (rUL.statut === 'orange' ? 'warn' : 'danger');
   const reco = rUL.dscr < 1.0
-    ? `Ligne verte recommandée : <strong>${fmtEur(Math.max(5000, Math.ceil((calc.annuites - rUL.ebe) / 5000) * 5000))}</strong> (${fmtSigned(gain)} d'EBE préservé vs S0).`
+    ? `Ligne tampon recommandée : <strong>${fmtEur(Math.max(5000, Math.ceil((calc.annuites - rUL.ebe) / 5000) * 5000))}</strong> (${fmtSigned(gain)} d'EBE préservé vs S0).`
     : `Annuités (${fmtEur(calc.annuites)}) couvertes · <strong>${fmtSigned(gain)} d'EBE</strong> préservé vs S0.`;
 
-  document.getElementById('stress-banner').innerHTML = `<div class="notice ${cls}"><span><strong>DSCR actif : ${fmtDec(rUL.dscr, 2)}×</strong> (EBE ${fmtEur(rUL.ebe)} vs S0 ${fmtEur(r0L.ebe)}) — ${reco}</span></div>`;
+  document.getElementById('stress-banner').innerHTML = noticeHtml(cls, `<strong>DSCR actif : ${fmtDscr(rUL)}</strong> (EBE ${fmtEur(rUL.ebe)} vs S0 ${fmtEur(r0L.ebe)}) — ${reco}`);
 
   const chocs = getChocs(calc.type);
   let tbl = `<table><thead><tr><th>Scénario</th><th class="r">S0 (subi)</th><th class="r">TerraRisk (${STATE.radarCouv} % couv.)</th><th class="r">EBE préservé</th><th>Statut</th></tr></thead><tbody>`;
@@ -853,8 +909,8 @@ function renderStress(calc) {
       <td><strong>${c.nom}</strong></td>
       <td class="r">${fmtEur(a0.ebe)} · <span class="tag-txt ${a0.statut}">${fmtDscr(a0)}</span></td>
       <td class="r"><strong>${fmtEur(aU.ebe)}</strong> · <span class="tag-txt ${aU.statut}">${fmtDscr(aU)}</span></td>
-      <td class="r" style="color:var(--forest);font-weight:600;">${fmtSigned(aU.ebe - a0.ebe)}</td>
-      <td><span class="tag-txt ${aU.statut}">${aU.label}</span></td>
+      <td class="r" style="color:var(--ok);font-weight:700;">${fmtSigned(aU.ebe - a0.ebe)}</td>
+      <td><span class="tag-txt ${aU.statut}">${icoForStatus(aU.statut)}${aU.label}</span></td>
     </tr>`;
 
     if (c.id !== 'base') {
@@ -865,7 +921,7 @@ function renderStress(calc) {
         <div class="dscr-item">
           <div class="dscr-top">
             <strong>${c.short}</strong>
-            <span class="dscr-nums">S0 ${fmtDscrShort(a0)} → <b class="${bCls}">${fmtDscrShort(aU)}</b></span>
+            <span class="dscr-nums">S0 ${fmtDscrShort(a0)} → <b class="${bCls}">${fmtDscrShort(aU)} (${aU.label})</b></span>
           </div>
           <div class="dscr-bars">
             <div class="d-track" title="Conventionnel S0 : ${fmtDscr(a0)}"><div class="d-fill s0" style="width:${p0.toFixed(1)}%;"></div></div>
@@ -887,17 +943,17 @@ function renderStress(calc) {
     finEl.innerHTML = `
       <div class="fin-box">
         <span>Éligibilité Prêt Vert</span>
-        <strong class="pos">${fin.bonif5y > 0 ? fmtEur(fin.bonif5y) + ' économisés' : 'Non activé'}</strong>
+        <strong class="ok">${fin.bonif5y > 0 ? fmtEur(fin.bonif5y) + ' économisés' : 'Non activé'}</strong>
         <small>Bonification -0,60 pt cumulée sur 5 ans</small>
       </div>
       <div class="fin-box">
         <span>Ligne trésorerie tampon</span>
-        <strong class="${fin.ligneVerte === 0 ? 'pos' : 'warn'}">${fin.ligneVerte === 0 ? '0 € (autosuffisant)' : fmtEur(fin.ligneVerte)}</strong>
+        <strong class="${fin.ligneVerte === 0 ? 'ok' : 'warn'}">${fin.ligneVerte === 0 ? '0 € (autosuffisant)' : fmtEur(fin.ligneVerte)}</strong>
         <small>${fin.ligneVerte === 0 ? '0 défaut sur les 4 chocs bancaires' : 'Calibrée sur choc extrême · annuités ' + fmtEur(calc.annuites)}</small>
       </div>
       <div class="fin-box">
         <span>Gain trésorerie 5 ans vs S0</span>
-        <strong class="pos">${fmtSigned(tr5.gain5y)}</strong>
+        <strong class="ok">${fmtSigned(tr5.gain5y)}</strong>
         <small>Cumul hors DPB : ${fmtSigned(tr5.years[4].cumTr)} vs ${fmtSigned(tr5.years[4].cumS0)}</small>
       </div>
     `;
@@ -905,11 +961,11 @@ function renderStress(calc) {
 
   const stEl = document.getElementById('ov-bank-status');
   if (fin.minDscr >= 1.0) {
-    stEl.className = 'status-txt ok';
-    stEl.textContent = `0 défaut sur 4 chocs (DSCR min ${fmtDec(fin.minDscr, 2)}×)`;
+    stEl.className = 'status-pill ok';
+    stEl.innerHTML = `${ICO.ok}<span>0 défaut sur 4 chocs (DSCR min ${fmtDec(fin.minDscr, 2)}×)</span>`;
   } else {
-    stEl.className = 'status-txt warn';
-    stEl.textContent = `Choc extrême : ligne verte ${fmtEur(fin.ligneVerte)} recommandée`;
+    stEl.className = 'status-pill warn';
+    stEl.innerHTML = `${ICO.warn}<span>Choc extrême : ligne verte ${fmtEur(fin.ligneVerte)} recommandée</span>`;
   }
 }
 
@@ -917,18 +973,21 @@ function renderStress(calc) {
 function renderPassport(calc, score) {
   const s0 = getS0Calc(calc);
   const prof = STATE.farmProfiles[STATE.farm];
+  const safeNom = escHtml(prof.nom);
+  const safeCom = escHtml(prof.commune);
   const chocs = getChocs(calc.type);
+
   const rowsStress = chocs.map(c => {
     const a0 = evalStress(s0, 0, c), aU = evalStress(calc, STATE.radarCouv, c);
-    return `<tr><td>${c.nom}</td><td class="r">${fmtEur(a0.ebe)} (${fmtDscr(a0)})</td><td class="r"><strong>${fmtEur(aU.ebe)} (${fmtDscr(aU)})</strong></td><td><span class="tag-txt ${aU.statut}">${aU.label}</span></td></tr>`;
+    return `<tr><td>${c.nom}</td><td class="r">${fmtEur(a0.ebe)} (${fmtDscr(a0)})</td><td class="r"><strong>${fmtEur(aU.ebe)} (${fmtDscr(aU)})</strong></td><td><span class="tag-txt ${aU.statut}">${icoForStatus(aU.statut)}${aU.label}</span></td></tr>`;
   }).join('');
 
   const rowsAides = calc.aidesDetail.filter(a => Math.round(a.val) > 0)
-    .map(a => `<tr><td>${a.nom} <span style="color:var(--ink-3);font-size:0.74rem;">(${a.tag})</span></td><td class="r"><strong>${fmtEur(a.val)}</strong></td></tr>`).join('');
+    .map(a => `<tr><td>${escHtml(a.nom)} <span style="color:var(--ink-3);font-size:0.78rem;">(${escHtml(a.tag)})</span></td><td class="r"><strong>${fmtEur(a.val)}</strong></td></tr>`).join('');
 
   const subFarm = calc.type === 'plaine'
-    ? `${prof.nom} · ${prof.commune} · ${calc.sau} ha Grandes Cultures`
-    : `${prof.nom} · ${prof.commune} · ${calc.sau} ha · ${Math.round(calc.volKL)} kL livrés (base ${calc.baseLaitKL} kL) · ${calc.haiesKm} km haies`;
+    ? `${safeNom} · ${safeCom} · ${calc.sau} ha Grandes Cultures`
+    : `${safeNom} · ${safeCom} · ${calc.sau} ha · ${Math.round(calc.volKL)} kL livrés (base ${calc.baseLaitKL} kL) · ${calc.haiesKm} km haies`;
 
   const fin = computeGreenFinancing(calc, s0);
   const tr5 = compute5YearTrajectory(calc);
@@ -944,14 +1003,17 @@ function renderPassport(calc, score) {
       <div class="pp-title">
         <h2>PASSEPORT « TRANSITION BANKABLE »</h2>
         <p><strong>${subFarm}</strong></p>
-        <p>Horizon : ${STATE.phase === 'an1_3' ? 'Années 1–3 (Transition prudente)' : 'Années 4+ (Stabilisé)'} · Annuités : ${fmtEur(calc.annuites)} / an</p>
+        <p>Horizon : ${STATE.phase === 'an1_3' ? 'Années 1–3 (Transition prudente)' : 'Années 4+ (Stabilisé)'} · Annuités : ${fmtEur(calc.annuites)} / an · ${STATE.isCustomized ? 'Paramètres saisis' : 'Cas type référentiel Calvados'}</p>
       </div>
     </div>
 
     <div class="pp-verdict ${score.tier === 'ok' ? '' : score.tier}">
       <div class="pp-verdict-left">
-        <strong>Score ${score.total}/100 · ${score.verdictShort}</strong>
-        <span>${verdict}</span>
+        ${icoForStatus(score.tier)}
+        <div>
+          <strong>Score ${score.total}/100 · ${score.verdictShort}</strong>
+          <span>${verdict}</span>
+        </div>
       </div>
       <div class="pp-verdict-scores">
         <span>Marge <b>${score.scoreMarge}/40</b></span>
@@ -961,45 +1023,45 @@ function renderPassport(calc, score) {
     </div>
 
     <div class="pp-sec">
-      <h4>1. Synthèse financière &amp; point mort</h4>
+      <h3>1. Synthèse financière &amp; point mort</h3>
       <div class="kpi-strip" style="margin-bottom:0;">
-        <div class="kpi-cell"><div class="kpi-k">Marge avant aides</div><div class="kpi-v ${calc.margeHors < 0 ? 'neg' : ''}">${fmtSigned(calc.margeHors)}</div></div>
-        <div class="kpi-cell"><div class="kpi-k">Aides arbitrées</div><div class="kpi-v pos">${fmtEur(calc.totalAides)}</div></div>
-        <div class="kpi-cell"><div class="kpi-k">Marge nette TerraRisk</div><div class="kpi-v pos">${fmtSigned(calc.margeAvec)}</div></div>
-        <div class="kpi-cell"><div class="kpi-k">Point mort</div><div class="kpi-v" style="font-size:1.18rem;">${fmtDec(calc.pmApres)} ${calc.unitePM}</div><div class="kpi-s">vs ${fmtDec(calc.pmRefS0)} (S0)</div></div>
+        <div class="kpi-cell"><div class="kpi-k">Marge avant aides</div><div class="kpi-v ${calc.margeHors < 0 ? 'neg' : ''} num">${fmtSigned(calc.margeHors)}</div></div>
+        <div class="kpi-cell"><div class="kpi-k">Aides arbitrées</div><div class="kpi-v ok num">${fmtEur(calc.totalAides)}</div></div>
+        <div class="kpi-cell"><div class="kpi-k">Marge nette TerraRisk</div><div class="kpi-v ok num">${fmtSigned(calc.margeAvec)}</div></div>
+        <div class="kpi-cell"><div class="kpi-k">Point mort</div><div class="kpi-v num" style="font-size:1.22rem;">${fmtDec(calc.pmApres)} ${calc.unitePM}</div><div class="kpi-s">vs ${fmtDec(calc.pmRefS0)} (S0)</div></div>
       </div>
     </div>
 
     <div class="pp-sec">
-      <h4>2. Revenus environnementaux arbitrés &amp; bilan carbone</h4>
+      <h3>2. Revenus environnementaux arbitrés &amp; bilan carbone</h3>
       <div class="grid-2">
         <div class="tbl-wrap"><table><thead><tr><th>Dispositif</th><th class="r">Montant / an</th></tr></thead><tbody>${rowsAides}<tr class="hl"><td>Total arbitré</td><td class="r">${fmtEur(calc.totalAides)}</td></tr></tbody></table></div>
-        <div style="font-size:0.82rem;color:var(--ink-2);">
-          <p style="margin:0 0 8px;"><strong>Impact certifiable :</strong> ${fmtDec(calc.co2Total)} tCO₂eq/an · -${Math.round(calc.nBaissePct)} % azote minéral${calc.type === 'plaine' ? ` · -${Math.round(calc.iftBaissePct)} % IFT.` : ` · -${fmtDec(calc.sojaEviteT)} t soja/an · ${calc.haiesKm} km haies.`}</p>
-          ${calc.arbitrages.map(a => `<div class="notice" style="margin-bottom:6px;padding:7px 10px;font-size:0.77rem;"><span>${a}</span></div>`).join('')}
+        <div style="font-size:0.86rem;color:var(--ink-2);">
+          <p style="margin:0 0 10px;"><strong>Impact certifiable :</strong> ${fmtDec(calc.co2Total)} tCO₂eq/an · -${Math.round(calc.nBaissePct)} % azote minéral${calc.type === 'plaine' ? ` · -${Math.round(calc.iftBaissePct)} % IFT.` : ` · -${fmtDec(calc.sojaEviteT)} t soja/an · ${calc.haiesKm} km haies.`}</p>
+          <div class="notice-stack">${calc.arbitrages.map(a => noticeHtml('info', a)).join('')}</div>
         </div>
       </div>
     </div>
 
     <div class="pp-sec page-break">
-      <h4>3. Stress-tests bancaires (DSCR = EBE disponible / Annuités ${fmtEur(calc.annuites)})</h4>
-      <p style="font-size:0.78rem;color:var(--ink-3);margin:0 0 10px;">EBE incluant DPB de base (${fmtEur(calc.dpb)}). Couverture active : ${STATE.radarCouv} %. Repères : ≥ 1,25× Bancable · 1,00–1,24× Vigilance · &lt; 1,00× Ligne verte.</p>
+      <h3>3. Stress-tests bancaires (DSCR = EBE disponible / Annuités ${fmtEur(calc.annuites)})</h3>
+      <p style="font-size:0.84rem;color:var(--ink-3);margin:0 0 10px;">EBE incluant DPB de base (${fmtEur(calc.dpb)}). Couverture active : ${STATE.radarCouv} %. Repères : ≥ 1,25× Bancable · 1,00–1,24× Vigilance · &lt; 1,00× Ligne tampon.</p>
       <div class="tbl-wrap"><table><thead><tr><th>Scénario de choc</th><th class="r">Conventionnel S0</th><th class="r">Trajectoire TerraRisk</th><th>Statut</th></tr></thead><tbody>${rowsStress}</tbody></table></div>
     </div>
 
     <div class="pp-sec">
-      <h4>4. Projection trésorerie 5 ans &amp; dimensionnement Prêt Vert</h4>
-      <div class="fin-strip" style="margin-bottom:10px;">
-        <div class="fin-box"><span>Économie Prêt Vert (5 ans)</span><strong class="pos">${fmtEur(fin.bonif5y)}</strong><small>Bonification -0,60 pt/an</small></div>
-        <div class="fin-box"><span>Ligne tampon recommandée</span><strong class="${fin.ligneVerte === 0 ? 'pos' : 'warn'}">${fin.ligneVerte === 0 ? '0 €' : fmtEur(fin.ligneVerte)}</strong><small>${fin.ligneVerte === 0 ? '0 défaut sur 4 chocs' : 'Filet sur choc extrême'}</small></div>
-        <div class="fin-box"><span>Surplus cumulé 5 ans vs S0</span><strong class="pos">${fmtSigned(tr5.gain5y)}</strong><small>Hors DPB (An 1–5)</small></div>
+      <h3>4. Projection trésorerie 5 ans &amp; dimensionnement Prêt Vert</h3>
+      <div class="fin-strip" style="margin-bottom:12px;">
+        <div class="fin-box"><span>Économie Prêt Vert (5 ans)</span><strong class="ok">${fmtEur(fin.bonif5y)}</strong><small>Bonification -0,60 pt/an</small></div>
+        <div class="fin-box"><span>Ligne tampon recommandée</span><strong class="${fin.ligneVerte === 0 ? 'ok' : 'warn'}">${fin.ligneVerte === 0 ? '0 €' : fmtEur(fin.ligneVerte)}</strong><small>${fin.ligneVerte === 0 ? '0 défaut sur 4 chocs' : 'Filet sur choc extrême'}</small></div>
+        <div class="fin-box"><span>Surplus cumulé 5 ans vs S0</span><strong class="ok">${fmtSigned(tr5.gain5y)}</strong><small>Hors DPB (An 1–5)</small></div>
       </div>
       <div class="tbl-wrap">
         <table>
           <thead><tr><th>Cumul net hors DPB</th>${tr5.years.map(d => `<th class="r">${d.label}</th>`).join('')}</tr></thead>
           <tbody>
             <tr><td>Conventionnel S0</td>${tr5.years.map(d => `<td class="r">${fmtSigned(d.cumS0)}</td>`).join('')}</tr>
-            <tr><td>Transition sans aides</td>${tr5.years.map(d => `<td class="r" style="color:var(--red);">${fmtSigned(d.cumRaw)}</td>`).join('')}</tr>
+            <tr><td>Transition sans aides</td>${tr5.years.map(d => `<td class="r" style="color:var(--danger);">${fmtSigned(d.cumRaw)}</td>`).join('')}</tr>
             <tr class="hl"><td>Trajectoire TerraRisk</td>${tr5.years.map(d => `<td class="r">${fmtSigned(d.cumTr)}</td>`).join('')}</tr>
           </tbody>
         </table>
@@ -1007,8 +1069,8 @@ function renderPassport(calc, score) {
     </div>
 
     <div class="pp-legal">
-      <strong>Sources :</strong> Arvalis, Terres Inovia, Idele INOSYS &amp; CAP'2ER, ADEME, PAC 2025, AESN, SYMBIOSE Normandie, Euronext/FranceAgriMer.
-      <strong>Clause OAD :</strong> Document analytique généré sur paramètres déclarés ; hors champ AMF / MIFID II / ORIAS ; ne se substitue pas à l'analyse crédit bancaire. Données propriété exclusive de l'exploitant (RGPD &amp; Charte Data-Agri).
+      <strong>Sources :</strong> Arvalis, Terres Inovia, Idele INOSYS &amp; CAP'2ER, ADEME, PAC 2025, AESN, SYMBIOSE Normandie, Euronext / FranceAgriMer (cours réf. Déc. 2026).
+      <strong>Clause OAD :</strong> Document analytique généré sur paramètres déclarés ; hors champ AMF / MIFID II / ORIAS (zéro conseil CIF, zéro exécution d'ordre, zéro courtage). Données propriété exclusive de l'exploitant (RGPD &amp; Charte Data-Agri).
     </div>
   `;
 }
@@ -1016,8 +1078,10 @@ function renderPassport(calc, score) {
 /* ---------- ORCHESTRATION ---------- */
 function recalcAll() {
   paintSliders();
+  updateProvenanceBar();
+
   const prof = STATE.farmProfiles[STATE.farm];
-  const annInput = Number(document.getElementById('f-annuites').value);
+  const annInput = clampNum(document.getElementById('f-annuites').value, 15000, 90000, 42000);
   const calc = STATE.farm === 'plaine'
     ? calcPlaine(readPlaineInputs(), STATE.phase, STATE.customAnnuites ? annInput : null)
     : calcBocage(readBocageInputs(), STATE.phase, STATE.customAnnuites ? annInput : null);
@@ -1029,7 +1093,6 @@ function recalcAll() {
   document.getElementById('v-f-annuites').textContent = fmtEur(calc.annuites);
   STATE.lastCalc = calc;
 
-  // Toggle lever classes
   ['p-eco','p-pse','p-filiere','p-lbc','p-pret','b-eco','b-bonushaies','b-pse','b-filiere','b-lbc','b-pret'].forEach(id => {
     const el = document.getElementById(id), card = document.getElementById('lc-' + id);
     if (el && card) {
@@ -1041,7 +1104,6 @@ function recalcAll() {
     document.getElementById('lc-b-bonushaies').classList.add('is-overridden');
   }
 
-  // Labels & Breadcrumb
   if (calc.type === 'plaine') {
     document.getElementById('v-p-sau').textContent = `${calc.sau} ha`;
     document.getElementById('v-p-leg').textContent = `${fmtDec(document.getElementById('p-leg').value)} %`;
@@ -1063,11 +1125,11 @@ function recalcAll() {
   navCount.textContent = calc.arbitrages.length;
   navCount.style.display = calc.arbitrages.length ? 'inline-block' : 'none';
 
-  const arbHtml = calc.arbitrages.map(t => `<div class="notice"><span>${t}</span></div>`).join('');
+  const arbHtml = calc.arbitrages.map(t => noticeHtml('info', t)).join('');
   document.getElementById('ov-arb').innerHTML = arbHtml;
   document.getElementById('sim-arb').innerHTML = arbHtml;
 
-  // KPIs
+  // Overview KPIs
   const subHors = calc.margeHors < 0 ? 'Trou brut avant aides' : `${Math.round(calc.margeHors / calc.sau)} €/ha`;
   const subAides = calc.type === 'plaine' ? `${Math.round(calc.totalAides / calc.sau)} €/ha arbitrés` : `${Math.round(calc.totalAides / calc.volKL)} €/kL arbitrés`;
   const subAvec = `${Math.round(calc.margeAvec / calc.sau)} €/ha · hors DPB`;
@@ -1075,19 +1137,30 @@ function recalcAll() {
   const dPM = calc.pmApres - calc.pmRefS0;
   const subPM = `${dPM <= 0 ? '' : '+'}${fmtDec(dPM)} vs S0 (${fmtDec(calc.pmRefS0)})`;
 
-  [['ov-marge-hors','ov-marge-hors-sub','ov-aides','ov-aides-sub','ov-marge-avec','ov-marge-avec-sub','ov-pm-lbl','ov-pm','ov-pm-sub'],
-   ['kpi-marge-hors','kpi-marge-hors-sub','kpi-aides','kpi-aides-sub','kpi-marge-avec','kpi-marge-avec-sub','kpi-pm-lbl','kpi-pm','kpi-pm-sub']
-  ].forEach(([i1,i1s,i2,i2s,i3,i3s,i4l,i4,i4s]) => {
-    const e1 = document.getElementById(i1); e1.textContent = fmtSigned(calc.margeHors); e1.className = 'kpi-v ' + (calc.margeHors < 0 ? 'neg' : 'pos');
-    document.getElementById(i1s).textContent = subHors;
-    document.getElementById(i2).textContent = fmtEur(calc.totalAides);
-    document.getElementById(i2s).textContent = subAides;
-    const e3 = document.getElementById(i3); e3.textContent = fmtSigned(calc.margeAvec); e3.className = 'kpi-v ' + (calc.margeAvec >= 0 ? 'pos' : 'neg');
-    document.getElementById(i3s).textContent = subAvec;
-    document.getElementById(i4l).textContent = pmLbl;
-    document.getElementById(i4).textContent = `${fmtDec(calc.pmApres)} ${calc.unitePM}`;
-    document.getElementById(i4s).textContent = subPM;
-  });
+  const ovH = document.getElementById('ov-marge-hors');
+  ovH.textContent = fmtSigned(calc.margeHors);
+  ovH.className = 'kpi-v num ' + (calc.margeHors < 0 ? 'neg' : 'ok');
+  document.getElementById('ov-marge-hors-sub').textContent = subHors;
+  document.getElementById('ov-aides').textContent = fmtEur(calc.totalAides);
+  document.getElementById('ov-aides-sub').textContent = subAides;
+  const ovA = document.getElementById('ov-marge-avec');
+  ovA.textContent = fmtSigned(calc.margeAvec);
+  ovA.className = 'kpi-v num ' + (calc.margeAvec >= 0 ? 'ok' : 'neg');
+  document.getElementById('ov-marge-avec-sub').textContent = subAvec;
+  document.getElementById('ov-pm-lbl').textContent = pmLbl;
+  document.getElementById('ov-pm').textContent = `${fmtDec(calc.pmApres)} ${calc.unitePM}`;
+  document.getElementById('ov-pm-sub').textContent = subPM;
+
+  // Compact Simulator summary strip
+  const simA = document.getElementById('kpi-marge-avec');
+  simA.textContent = fmtSigned(calc.margeAvec);
+  simA.className = 'num ' + (calc.margeAvec >= 0 ? 'ok' : 'neg');
+  document.getElementById('kpi-pm-lbl').textContent = pmLbl;
+  document.getElementById('kpi-pm').textContent = `${fmtDec(calc.pmApres)} ${calc.unitePM}`;
+  document.getElementById('kpi-aides').textContent = fmtEur(calc.totalAides);
+  const simH = document.getElementById('kpi-marge-hors');
+  simH.textContent = fmtSigned(calc.margeHors);
+  simH.className = 'num ' + (calc.margeHors < 0 ? 'neg' : 'ok');
 
   // Meta row
   document.getElementById('ov-co2').textContent = `${fmtDec(calc.co2Total)} tCO₂eq/an`;
@@ -1101,17 +1174,16 @@ function recalcAll() {
 
   // Aides breakdown table
   const rowsA = calc.aidesDetail.filter(a => Math.round(a.val) > 0)
-    .map(a => `<tr><td><strong>${a.nom}</strong></td><td style="color:var(--ink-3);">${a.tag}</td><td class="r">${fmtEur(a.val)}</td><td class="r">${Math.round((a.val / Math.max(1, calc.totalAides)) * 100)} %</td></tr>`).join('');
+    .map(a => `<tr><td><strong>${escHtml(a.nom)}</strong></td><td style="color:var(--ink-3);">${escHtml(a.tag)}</td><td class="r">${fmtEur(a.val)}</td><td class="r">${Math.round((a.val / Math.max(1, calc.totalAides)) * 100)} %</td></tr>`).join('');
   document.getElementById('sim-aides-tbl').innerHTML = `<table><thead><tr><th>Dispositif</th><th>Cadre</th><th class="r">Montant / an</th><th class="r">Part</th></tr></thead><tbody>${rowsA}<tr class="hl"><td colspan="2">Total arbitré</td><td class="r">${fmtEur(calc.totalAides)}</td><td class="r">100 %</td></tr></tbody></table>`;
 
-  // Score ring
+  // Sidebar Tabular Score Block
   const score = computeScore(calc, STATE.radarCouv);
   STATE.lastScore = score;
-  const arc = document.getElementById('score-arc');
-  arc.setAttribute('stroke-dashoffset', (131.95 * (1 - score.total / 100)).toFixed(1));
-  arc.setAttribute('stroke', score.tier === 'ok' ? '#10492E' : (score.tier === 'warn' ? '#B45309' : '#B91C1C'));
-  document.getElementById('sb-score').textContent = score.total;
-  document.getElementById('sb-verdict').textContent = score.verdictShort;
+  document.getElementById('sb-score').textContent = `${score.total} / 100`;
+  const vEl = document.getElementById('sb-verdict');
+  vEl.className = `sb-verdict ${score.tier}`;
+  vEl.innerHTML = `${icoForStatus(score.tier)}<span>${score.verdictShort}</span>`;
   document.getElementById('ss-marge').textContent = `${score.scoreMarge}/40`;
   document.getElementById('ss-stress').textContent = `${score.scoreStress}/35`;
   document.getElementById('ss-impact').textContent = `${score.scoreImpact}/25`;
@@ -1124,7 +1196,7 @@ function recalcAll() {
   renderRadarAndAlerts(calc);
   renderStress(calc);
   renderPassport(calc, score);
-  saveLocalState();
+  if (STATE.isCustomized) saveLocalState();
 }
 
 /* ---------- STATE HANDLERS ---------- */
@@ -1132,7 +1204,12 @@ const VIEW_NAMES = { overview: 'Synthèse', sim: 'Simulateur', radar: 'Marchés 
 
 function switchView(v) {
   STATE.view = v;
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  document.querySelectorAll('.nav-btn, .bn-btn').forEach(b => {
+    const active = b.dataset.view === v;
+    b.classList.toggle('active', active);
+    if (active) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
   document.querySelectorAll('.view').forEach(p => p.classList.toggle('active', p.id === 'view-' + v));
   document.getElementById('top-title').textContent = VIEW_NAMES[v] || 'TerraRisk';
   toggleSidebar(false);
@@ -1149,7 +1226,11 @@ function setFarm(type) {
   STATE.farm = type;
   STATE.customAnnuites = false;
   document.getElementById('btn-plaine').classList.toggle('active', type === 'plaine');
+  document.getElementById('btn-plaine').setAttribute('aria-pressed', type === 'plaine' ? 'true' : 'false');
   document.getElementById('btn-bocage').classList.toggle('active', type === 'bocage');
+  document.getElementById('btn-bocage').setAttribute('aria-pressed', type === 'bocage' ? 'true' : 'false');
+  document.querySelectorAll('[data-mf]').forEach(b => b.classList.toggle('active', b.dataset.mf === type));
+
   document.getElementById('controls-plaine').style.display = type === 'plaine' ? 'block' : 'none';
   document.getElementById('controls-bocage').style.display = type === 'bocage' ? 'block' : 'none';
 
@@ -1251,21 +1332,23 @@ function exportJSON() {
     simulation: STATE.lastCalc, score: STATE.lastScore
   };
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+  a.href = url;
   a.download = `TerraRisk_${STATE.farm}_${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function showImportFeedback(msg, cls = 'ok') {
+function showImportFeedback(msgHtml, cls = 'ok') {
   const box = document.getElementById('import-feedback');
   if (!box) return;
-  box.innerHTML = `<div class="notice ${cls}" style="margin-bottom:12px;"><span>${msg}</span></div>`;
+  box.innerHTML = `<div style="margin-bottom:12px;">${noticeHtml(cls, msgHtml)}</div>`;
   clearTimeout(box._t);
-  box._t = setTimeout(() => { box.innerHTML = ''; }, 7000);
+  box._t = setTimeout(() => { box.innerHTML = ''; }, 8000);
 }
 
 function parseTelepacCsv(text, fileName, profileOverride) {
-  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 2000);
   let totalHa = 0, legHa = 0, prairieHa = 0, haiesKm = 0, count = 0;
   for (const line of lines) {
     const sep = line.includes(';') ? ';' : (line.includes('\t') ? '\t' : ',');
@@ -1273,20 +1356,20 @@ function parseTelepacCsv(text, fileName, profileOverride) {
     if (parts.length < 2) continue;
     const raw = parts.join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     if (raw.includes('surface_ha') || raw.includes('culture')) continue;
-    const numMatch = [...parts.slice(1)].reverse().map(p => Number(p.replace(',', '.'))).find(n => !Number.isNaN(n) && n > 0);
+    const numMatch = [...parts.slice(1)].reverse().map(p => Number(p.replace(',', '.'))).find(n => Number.isFinite(n) && n > 0 && n <= 10000);
     if (!numMatch) continue;
     if (/haie|bocag|lineaire/.test(raw)) {
       haiesKm += numMatch > 50 ? numMatch / 1000 : numMatch;
       continue;
     }
-    if (/ble|colza|orge|mais|pois|feverole|legum|luzerne|trefle|meteil|prairie|herbe|lin|betterave/.test(raw)) {
+    if (/ble|colza|orge|mais|pois|feverole|legum|luzerne|trefle|meteil|prairie|herbe|lin|betterave|\b(bth|bdh|btp|czh|czp|orh|orp|mis|mie|ppr|poi|fev|luz|trf|pph|ptr|mlg)\b/.test(raw)) {
       totalHa += numMatch; count++;
-      if (/pois|feverole|legum|luzerne|trefle|meteil/.test(raw)) legHa += numMatch;
-      if (/prairie|herbe/.test(raw)) prairieHa += numMatch;
+      if (/pois|feverole|legum|luzerne|trefle|meteil|\b(ppr|poi|fev|luz|trf|mlg)\b/.test(raw)) legHa += numMatch;
+      if (/prairie|herbe|\b(pph|ptr)\b/.test(raw)) prairieHa += numMatch;
     }
   }
   if (totalHa < 10) {
-    showImportFeedback('Format CSV non reconnu (colonnes attendues : Culture ; Surface_ha).', 'warn');
+    showImportFeedback('Format CSV non reconnu. Colonnes attendues : <code>Culture ; Surface_ha</code> (ex. Blé tendre ; 68,5).', 'danger');
     return;
   }
   const targetFarm = (prairieHa / totalHa >= 0.30 || haiesKm > 0) ? 'bocage' : 'plaine';
@@ -1297,64 +1380,72 @@ function parseTelepacCsv(text, fileName, profileOverride) {
     document.getElementById('f-commune').value = STATE.farmProfiles[targetFarm].commune;
     if (profileOverride.annuites) {
       STATE.customAnnuites = true;
-      document.getElementById('f-annuites').value = profileOverride.annuites;
+      document.getElementById('f-annuites').value = clampNum(profileOverride.annuites, 15000, 90000, 42000);
     }
   }
   if (targetFarm === 'bocage') {
-    const sauVal = Math.max(50, Math.min(220, Math.round(totalHa / 10) * 10));
-    document.getElementById('b-sau').value = sauVal;
-    if (haiesKm > 0) document.getElementById('b-haies').value = Math.max(0, Math.min(18, Math.round(haiesKm)));
-    const sojaRed = Math.min(75, Math.max(10, Math.round(((legHa / totalHa) * 400) / 5) * 5));
-    if (legHa > 0) document.getElementById('b-soja').value = sojaRed;
+    document.getElementById('b-sau').value = clampNum(Math.round(totalHa / 10) * 10, 50, 220, 110);
+    if (haiesKm > 0) document.getElementById('b-haies').value = clampNum(Math.round(haiesKm), 0, 18, 8);
+    if (legHa > 0) document.getElementById('b-soja').value = clampNum(Math.round(((legHa / totalHa) * 400) / 5) * 5, 10, 75, 60);
   } else {
-    const sauVal = Math.max(60, Math.min(320, Math.round(totalHa / 10) * 10));
-    document.getElementById('p-sau').value = sauVal;
-    const legPct = Math.min(25, Math.max(0, Math.round(((legHa / totalHa) * 100) / 2.5) * 2.5));
-    document.getElementById('p-leg').value = legPct;
+    document.getElementById('p-sau').value = clampNum(Math.round(totalHa / 10) * 10, 60, 320, 160);
+    document.getElementById('p-leg').value = clampNum(Math.round(((legHa / totalHa) * 100) / 2.5) * 2.5, 0, 25, 17.5);
   }
   STATE.preset = 'custom';
+  STATE.isCustomized = true;
   ['s0','s1','s2'].forEach(k => document.getElementById('btn-' + k).classList.remove('active'));
+  document.querySelectorAll('[data-ms]').forEach(b => b.classList.remove('active'));
   recalcAll();
-  showImportFeedback(`<strong>Import TelePAC réussi (${fileName})</strong> — ${count} îlots lus · ${Math.round(totalHa)} ha (${Math.round(legHa)} ha légumineuses/méteils${haiesKm > 0 ? ` · ${fmtDec(haiesKm)} km haies` : ''}).`);
+  showImportFeedback(`<strong>Import CSV réussi (${escHtml(fileName)})</strong> — ${count} îlots lus · ${Math.round(totalHa)} ha (${Math.round(legHa)} ha légumineuses/méteils${haiesKm > 0 ? ` · ${fmtDec(haiesKm)} km haies` : ''}).`, 'ok');
 }
 
 function handleFileImport(file) {
   if (!file) return;
+  if (file.size > 1024 * 1024) {
+    showImportFeedback('Fichier trop volumineux (limite 1 Mo).', 'danger');
+    return;
+  }
   const reader = new FileReader();
+  reader.onerror = () => showImportFeedback('Impossible de lire ce fichier local.', 'danger');
   reader.onload = () => {
     const txt = String(reader.result || '');
     if (file.name.toLowerCase().endsWith('.json')) {
       try {
         const d = JSON.parse(txt);
-        if (d.mode === 'bocage' || d.mode === 'plaine') {
+        if (d && (d.mode === 'bocage' || d.mode === 'plaine')) {
           setFarm(d.mode);
-          if (d.exploitation) {
-            STATE.farmProfiles[d.mode] = { ...STATE.farmProfiles[d.mode], ...d.exploitation };
-            document.getElementById('f-nom').value = STATE.farmProfiles[d.mode].nom;
-            document.getElementById('f-commune').value = STATE.farmProfiles[d.mode].commune;
-            if (d.exploitation.annuites) { STATE.customAnnuites = true; document.getElementById('f-annuites').value = d.exploitation.annuites; }
+          if (d.exploitation && typeof d.exploitation === 'object') {
+            const nom = String(d.exploitation.nom || DEFAULT_PROFILES[d.mode].nom).slice(0, 60);
+            const commune = String(d.exploitation.commune || DEFAULT_PROFILES[d.mode].commune).slice(0, 45);
+            const ann = clampNum(d.exploitation.annuites, 15000, 90000, DEFAULT_PROFILES[d.mode].annuites);
+            STATE.farmProfiles[d.mode] = { nom, commune, annuites: ann };
+            document.getElementById('f-nom').value = nom;
+            document.getElementById('f-commune').value = commune;
+            STATE.customAnnuites = true;
+            document.getElementById('f-annuites').value = ann;
           }
-          if (d.inputs) {
+          if (d.inputs && typeof d.inputs === 'object') {
             const i = d.inputs;
             if (d.mode === 'plaine') {
-              if (i.sau) document.getElementById('p-sau').value = i.sau;
-              if (i.legPct !== undefined) document.getElementById('p-leg').value = i.legPct;
-              if (i.redN !== undefined) document.getElementById('p-azote').value = i.redN;
-              if (i.redIft !== undefined) document.getElementById('p-ift').value = i.redIft;
+              document.getElementById('p-sau').value = clampNum(i.sau, 60, 320, 160);
+              document.getElementById('p-leg').value = clampNum(i.legPct, 0, 25, 17.5);
+              document.getElementById('p-azote').value = clampNum(i.redN, 0, 35, 25);
+              document.getElementById('p-ift').value = clampNum(i.redIft, 0, 40, 25);
             } else {
-              if (i.sau) document.getElementById('b-sau').value = i.sau;
-              if (i.laitKL) document.getElementById('b-lait').value = i.laitKL;
-              if (i.haiesKm !== undefined) document.getElementById('b-haies').value = i.haiesKm;
-              if (i.redSoja !== undefined) document.getElementById('b-soja').value = i.redSoja;
-              if (i.redN !== undefined) document.getElementById('b-azote').value = i.redN;
+              document.getElementById('b-sau').value = clampNum(i.sau, 50, 220, 110);
+              document.getElementById('b-lait').value = clampNum(i.laitKL, 350, 1200, 700);
+              document.getElementById('b-haies').value = clampNum(i.haiesKm, 0, 18, 8);
+              document.getElementById('b-soja').value = clampNum(i.redSoja, 0, 75, 60);
+              document.getElementById('b-azote').value = clampNum(i.redN, 0, 45, 35);
             }
           }
+          STATE.isCustomized = true;
           recalcAll();
-          showImportFeedback(`<strong>Sauvegarde JSON restaurée</strong> — ${STATE.farmProfiles[d.mode].nom}.`);
+          showImportFeedback(`<strong>Sauvegarde JSON restaurée</strong> — ${escHtml(STATE.farmProfiles[d.mode].nom)}.`, 'ok');
           return;
         }
       } catch (_) {}
-      showImportFeedback('Fichier JSON invalide.', 'danger');
+      showImportFeedback('Fichier JSON invalide ou non généré par TerraRisk.', 'danger');
     } else {
       parseTelepacCsv(txt, file.name);
     }
@@ -1373,7 +1464,7 @@ function loadTelepacDemo() {
       '5;Pois protéagineux;20,0',
       '6;Féverole printemps;16,0'
     ].join('\n');
-    parseTelepacCsv(sampleCsv, 'TelePAC_Calvados_2026.csv', { nom: 'EARL Plaine de Falaise', commune: 'Fourneaux-le-Val (14700)', annuites: 46000 });
+    parseTelepacCsv(sampleCsv, 'Exemple_TelePAC_Plaine.csv', { nom: 'Exemple démo Plaine (CSV)', commune: 'Calvados (14)', annuites: 46000 });
   } else {
     const sampleCsv = [
       'Ilot;Culture;Surface_ha',
@@ -1383,36 +1474,41 @@ function loadTelepacDemo() {
       '4;Méteil protéique trèfle;20,0',
       'H1;Linéaire haies bocagères km;10,0'
     ].join('\n');
-    parseTelepacCsv(sampleCsv, 'TelePAC_Bocage14_2026.csv', { nom: 'GAEC du Pré-Bocage', commune: 'Aunay-sur-Odon (14260)', annuites: 48000 });
+    parseTelepacCsv(sampleCsv, 'Exemple_TelePAC_Bocage.csv', { nom: 'Exemple démo Bocage (CSV)', commune: 'Calvados (14)', annuites: 48000 });
   }
 }
 
 function saveLocalState() {
   try {
-    localStorage.setItem('terrarisk_v31_profiles', JSON.stringify(STATE.farmProfiles));
+    localStorage.setItem('terrarisk_v4_profiles', JSON.stringify(STATE.farmProfiles));
   } catch (_) {}
 }
 
-function resetFarmDefaults() {
-  try { localStorage.removeItem('terrarisk_v31_profiles'); } catch (_) {}
+function resetFarmDefaults(msg = 'Cas type référentiel Calvados restauré.') {
+  try {
+    localStorage.removeItem('terrarisk_v4_profiles');
+    localStorage.removeItem('terrarisk_v31_profiles');
+  } catch (_) {}
   STATE.farmProfiles = {
-    plaine: { nom: 'EARL Plaine de Caen', commune: 'Falaise (14700)', annuites: 42000 },
-    bocage: { nom: 'GAEC du Bocage Virois', commune: 'Vire Normandie (14500)', annuites: 44000 }
+    plaine: { ...DEFAULT_PROFILES.plaine },
+    bocage: { ...DEFAULT_PROFILES.bocage }
   };
   STATE.customAnnuites = false;
+  STATE.isCustomized = false;
   document.getElementById('p-sau').value = 160;
   document.getElementById('b-sau').value = 110;
   document.getElementById('b-lait').value = 700;
   document.getElementById('b-haies').value = 8;
   setFarm(STATE.farm);
   applyPreset('S2');
-  showImportFeedback('Paramètres pilotes Calvados réinitialisés.');
+  showImportFeedback(msg, 'info');
 }
 
 /* ---------- EVENT BINDINGS ---------- */
 window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-plaine').addEventListener('click', () => setFarm('plaine'));
   document.getElementById('btn-bocage').addEventListener('click', () => setFarm('bocage'));
+  document.querySelectorAll('[data-mf]').forEach(b => b.addEventListener('click', () => setFarm(b.dataset.mf)));
   document.getElementById('btn-s0').addEventListener('click', () => applyPreset('S0'));
   document.getElementById('btn-s1').addEventListener('click', () => applyPreset('S1'));
   document.getElementById('btn-s2').addEventListener('click', () => applyPreset('S2'));
@@ -1421,7 +1517,7 @@ window.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('[data-ms]').forEach(b => b.addEventListener('click', () => applyPreset(b.dataset.ms)));
   document.querySelectorAll('[data-mp]').forEach(b => b.addEventListener('click', () => setPhase(b.dataset.mp)));
 
-  document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+  document.querySelectorAll('.nav-btn, .bn-btn').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
   document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.goto)));
 
   document.getElementById('burger-btn').addEventListener('click', () => toggleSidebar(true));
@@ -1438,35 +1534,71 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-import').addEventListener('click', () => fileInp.click());
   fileInp.addEventListener('change', e => { if (e.target.files[0]) handleFileImport(e.target.files[0]); e.target.value = ''; });
   document.getElementById('btn-telepac-demo').addEventListener('click', loadTelepacDemo);
-  document.getElementById('btn-reset').addEventListener('click', resetFarmDefaults);
+  document.getElementById('btn-reset').addEventListener('click', () => resetFarmDefaults());
 
+  // Native accessible dialog + RGPD purge
+  const dlg = document.getElementById('legal-dialog');
+  document.getElementById('open-legal').addEventListener('click', () => {
+    toggleSidebar(false);
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
+  });
+  document.getElementById('close-legal').addEventListener('click', () => {
+    if (typeof dlg.close === 'function') dlg.close();
+    else dlg.removeAttribute('open');
+  });
+  dlg.addEventListener('click', e => { if (e.target === dlg && typeof dlg.close === 'function') dlg.close(); });
+  document.getElementById('btn-purge-data').addEventListener('click', () => {
+    resetFarmDefaults('Données locales effacées conformément au RGPD.');
+    if (typeof dlg.close === 'function') dlg.close();
+  });
+
+  // Network connectivity listener
+  window.addEventListener('online', updateProvenanceBar);
+  window.addEventListener('offline', updateProvenanceBar);
+
+  // Restore saved local profiles safely
   try {
-    const saved = JSON.parse(localStorage.getItem('terrarisk_v31_profiles') || 'null');
-    if (saved && saved.plaine && saved.bocage) STATE.farmProfiles = saved;
+    const saved = JSON.parse(localStorage.getItem('terrarisk_v4_profiles') || 'null');
+    if (saved && saved.plaine && saved.bocage) {
+      STATE.farmProfiles = {
+        plaine: {
+          nom: String(saved.plaine.nom || DEFAULT_PROFILES.plaine.nom).slice(0, 60),
+          commune: String(saved.plaine.commune || DEFAULT_PROFILES.plaine.commune).slice(0, 45),
+          annuites: clampNum(saved.plaine.annuites, 15000, 90000, DEFAULT_PROFILES.plaine.annuites)
+        },
+        bocage: {
+          nom: String(saved.bocage.nom || DEFAULT_PROFILES.bocage.nom).slice(0, 60),
+          commune: String(saved.bocage.commune || DEFAULT_PROFILES.bocage.commune).slice(0, 45),
+          annuites: clampNum(saved.bocage.annuites, 15000, 90000, DEFAULT_PROFILES.bocage.annuites)
+        }
+      };
+      STATE.isCustomized = true;
+    }
   } catch (_) {}
 
-  document.getElementById('open-legal').addEventListener('click', () => document.getElementById('legal-modal').classList.add('open'));
-  document.getElementById('close-legal').addEventListener('click', () => document.getElementById('legal-modal').classList.remove('open'));
-  document.getElementById('legal-modal').addEventListener('click', e => { if (e.target.id === 'legal-modal') e.target.classList.remove('open'); });
-
-  // Custom farm profile inputs
+  // Profile text inputs
   document.getElementById('f-nom').addEventListener('input', e => {
-    STATE.farmProfiles[STATE.farm].nom = e.target.value.trim() || 'Exploitation Calvados';
+    STATE.isCustomized = true;
+    STATE.farmProfiles[STATE.farm].nom = e.target.value.trim().slice(0, 60) || DEFAULT_PROFILES[STATE.farm].nom;
     recalcAll();
   });
   document.getElementById('f-commune').addEventListener('input', e => {
-    STATE.farmProfiles[STATE.farm].commune = e.target.value.trim() || 'Calvados (14)';
+    STATE.isCustomized = true;
+    STATE.farmProfiles[STATE.farm].commune = e.target.value.trim().slice(0, 45) || DEFAULT_PROFILES[STATE.farm].commune;
     recalcAll();
   });
   document.getElementById('f-annuites').addEventListener('input', e => {
+    STATE.isCustomized = true;
     STATE.customAnnuites = true;
-    STATE.farmProfiles[STATE.farm].annuites = Number(e.target.value);
+    STATE.farmProfiles[STATE.farm].annuites = clampNum(e.target.value, 15000, 90000, 42000);
     recalcAll();
   });
 
   // Sim inputs
   const markCustom = () => {
     STATE.preset = 'custom';
+    STATE.isCustomized = true;
     ['s0','s1','s2'].forEach(k => document.getElementById('btn-' + k).classList.remove('active'));
     document.querySelectorAll('[data-ms]').forEach(b => b.classList.remove('active'));
     recalcAll();
@@ -1481,14 +1613,14 @@ window.addEventListener('DOMContentLoaded', () => {
   // Market & Radar inputs
   document.querySelectorAll('#mkt-seg button').forEach(b => b.addEventListener('click', () => setMarket(b.dataset.mkt)));
   document.getElementById('r-couv').addEventListener('input', e => {
-    STATE.radarCouv = Number(e.target.value);
+    STATE.radarCouv = clampNum(e.target.value, 0, 80, 60);
     document.getElementById('v-r-couv').textContent = `${STATE.radarCouv} %`;
     recalcAll();
   });
   document.getElementById('r-prix').addEventListener('input', e => {
     const v = Number(e.target.value);
-    if (STATE.farm === 'plaine') { STATE.radarPrixPlaine = v; document.getElementById('v-r-prix').textContent = `${v} €/t`; }
-    else { STATE.radarPrixBocage = v; document.getElementById('v-r-prix').textContent = `${v} €/kL`; }
+    if (STATE.farm === 'plaine') { STATE.radarPrixPlaine = clampNum(v, 150, 280, 213); document.getElementById('v-r-prix').textContent = `${STATE.radarPrixPlaine} €/t`; }
+    else { STATE.radarPrixBocage = clampNum(v, 370, 530, 452); document.getElementById('v-r-prix').textContent = `${STATE.radarPrixBocage} €/kL`; }
     recalcAll();
   });
 
@@ -1497,9 +1629,9 @@ window.addEventListener('DOMContentLoaded', () => {
   const onSt = () => {
     STATE.chocPreset = 'custom';
     document.querySelectorAll('#choc-seg button').forEach(b => b.classList.remove('active'));
-    STATE.stressPrix = Number(document.getElementById('st-prix').value);
-    STATE.stressRdt = Number(document.getElementById('st-rdt').value);
-    STATE.stressIntr = Number(document.getElementById('st-intr').value);
+    STATE.stressPrix = clampNum(document.getElementById('st-prix').value, -35, 15, 0);
+    STATE.stressRdt = clampNum(document.getElementById('st-rdt').value, -30, 10, 0);
+    STATE.stressIntr = clampNum(document.getElementById('st-intr').value, -15, 60, 0);
     document.getElementById('v-st-prix').textContent = `${STATE.stressPrix} %`;
     document.getElementById('v-st-rdt').textContent = `${STATE.stressRdt} %`;
     document.getElementById('v-st-intr').textContent = `${STATE.stressIntr} %`;
