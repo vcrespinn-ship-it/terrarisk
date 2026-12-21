@@ -81,7 +81,8 @@ const STATE = {
   radarPrixPlaine: 213,
   radarPrixBocage: 460,
   startCash: 15000,
-  invest: { amount: 0, years: 7, rate: 4.1, differe: false },
+  invest: { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0 },
+  snapshot: null,
   chocPreset: 'base',
   stressPrix: 0,
   stressRdt: 0,
@@ -210,15 +211,18 @@ function calcDep2026(beneficeImposable, nbAssocies) {
   return { plafond, epargneMin, econFiscSoc, bonusAlea, plafondCumule: 150000 * n };
 }
 
-/* ---------- EMPRUNT INVESTISSEMENT (FORMULE ACTUARIELLE EXACTE) ---------- */
-function calcLoanSchedule(amount, ratePct, years, pretVertOn, differe24, phase) {
-  const C = Math.max(0, Number(amount) || 0);
+/* ---------- EMPRUNT INVESTISSEMENT (FORMULE ACTUARIELLE EXACTE + NAI) ---------- */
+function calcLoanSchedule(amountHT, ratePct, years, pretVertOn, differe24, phase, subvPct = 0) {
+  const gross = Math.max(0, Number(amountHT) || 0);
+  const sPct = Math.max(0, Math.min(50, Number(subvPct) || 0));
+  const subvAmt = Math.round(gross * (sPct / 100));
+  const C = Math.max(0, gross - subvAmt);
   const n = Math.max(3, Math.min(15, Math.round(years || 7)));
   const rStd = Math.max(0.005, (Number(ratePct) || 4.1) / 100);
   const rAct = pretVertOn ? Math.max(0.005, rStd - (REF.pac.bonifPretPct / 100)) : rStd;
-  if (C <= 0) {
+  if (gross <= 0 || C <= 0) {
     return {
-      amount: 0, years: n, rateStd: rStd * 100, rateAct: rAct * 100, differe: !!differe24,
+      amount: gross, borrowed: C, subvPct: sPct, subvAmt, years: n, rateStd: rStd * 100, rateAct: rAct * 100, differe: !!differe24,
       annStd: 0, annVertNoDiff: 0, annAn12: 0, annApresDiff: 0, annActive: 0,
       econPretVertTotal: 0, coutInteretsActive: 0
     };
@@ -233,7 +237,7 @@ function calcLoanSchedule(amount, ratePct, years, pretVertOn, differe24, phase) 
   const totalPayActive = useDiff ? (2 * annAn12 + (n - 2) * annApresDiff) : (annVertNoDiff * n);
   const econPretVertTotal = Math.max(0, (annStd * n) - (annVertNoDiff * n));
   return {
-    amount: C, years: n, rateStd: rStd * 100, rateAct: rAct * 100, differe: useDiff,
+    amount: gross, borrowed: C, subvPct: sPct, subvAmt, years: n, rateStd: rStd * 100, rateAct: rAct * 100, differe: useDiff,
     annStd, annVertNoDiff, annAn12, annApresDiff, annActive,
     econPretVertTotal, coutInteretsActive: Math.max(0, totalPayActive - C)
   };
@@ -355,8 +359,8 @@ function calcPlaine(inp, phase) {
   const encoursVert = 150000 * (sau / 160);
   const econPretVert = inp.pret ? encoursVert * (REF.pac.bonifPretPct / 100) : 0;
   const econDiffere = (inp.differe && phase === 'an1_3') ? Math.round(encoursVert * 0.11) : 0;
-  const invCfg = inp.invest || { amount: 0, years: 7, rate: 4.1, differe: false };
-  const invLoan = calcLoanSchedule(invCfg.amount, invCfg.rate, invCfg.years, inp.pret, invCfg.differe, phase);
+  const invCfg = inp.invest || { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0 };
+  const invLoan = calcLoanSchedule(invCfg.amount, invCfg.rate, invCfg.years, inp.pret, invCfg.differe, phase, invCfg.subvPct);
   const annuitesBrutes = inp.annuites;
   const annuitesNettes = Math.max(6000, annuitesBrutes - econPretVert - econDiffere) + invLoan.annActive;
   const prelevements = inp.prelevements;
@@ -512,8 +516,8 @@ function calcBocage(inp, phase) {
   const encoursVert = 150000 * scaleLait;
   const econPretVert = inp.pret ? encoursVert * (REF.pac.bonifPretPct / 100) : 0;
   const econDiffere = (inp.differe && phase === 'an1_3') ? Math.round(encoursVert * 0.11) : 0;
-  const invCfg = inp.invest || { amount: 0, years: 7, rate: 4.1, differe: false };
-  const invLoan = calcLoanSchedule(invCfg.amount, invCfg.rate, invCfg.years, inp.pret, invCfg.differe, phase);
+  const invCfg = inp.invest || { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0 };
+  const invLoan = calcLoanSchedule(invCfg.amount, invCfg.rate, invCfg.years, inp.pret, invCfg.differe, phase, invCfg.subvPct);
   const annuitesBrutes = inp.annuites;
   const annuitesNettes = Math.max(6000, annuitesBrutes - econPretVert - econDiffere) + invLoan.annActive;
   const prelevements = inp.prelevements;
@@ -1288,23 +1292,31 @@ function renderInvestmentAndSensitivity(calc) {
   if (lcDiff) lcDiff.classList.toggle('is-on', STATE.invest.differe);
 
   const invStrip = document.getElementById('inv-strip');
+  const invNote = document.getElementById('inv-note');
   if (invStrip) {
     if (inv.amount <= 0) {
       invStrip.innerHTML = `
         <div class="fin-box"><span>Nouvelle annuité</span><strong>0 € / an</strong><small>Déplacez le curseur pour tester un projet (semoir, bâtiment, haies)</small></div>
-        <div class="fin-box"><span>Économie Prêt Vert (-0,60 pt)</span><strong>0 €</strong><small>Taux bonifié ${fmtDec(inv.rateAct, 1)} % contre ${fmtDec(inv.rateStd, 1)} %</small></div>
+        <div class="fin-box"><span>Subvention et Prêt Vert</span><strong>0 €</strong><small>Aide NAI / FranceAgriMer ${inv.subvPct} %, taux ${fmtDec(inv.rateAct, 1)} %</small></div>
         <div class="fin-box"><span>Endettement après projet</span><strong class="${calc.tauxEndettement < 50 ? 'ok' : (calc.tauxEndettement <= 65 ? 'warn' : 'neg')}">${fmtDec(calc.tauxEndettement, 1)} %</strong><small>Annuités totales ${fmtEur(calc.annuitesNettes)} / an</small></div>
       `;
+      if (invNote) invNote.innerHTML = '';
     } else {
       const debtCls = calc.tauxEndettement < 50 ? 'ok' : (calc.tauxEndettement <= 65 ? 'warn' : 'neg');
+      const unitTxt = calc.type === 'plaine' ? `${fmtEur(inv.annActive / calc.sau)}/ha` : `${fmtDec(inv.annActive / calc.volKL, 1)} €/kL`;
       const diffTxt = inv.differe
         ? `An 1-2 intérêts seuls (${fmtEur(inv.annAn12)}), puis ${fmtEur(inv.annApresDiff)}/an`
-        : `Taux actif ${fmtDec(inv.rateAct, 1)} % sur ${inv.years} ans (classique ${fmtEur(inv.annStd)}/an)`;
+        : `${unitTxt} sur ${inv.years} ans (${fmtEur(inv.borrowed)} empruntés à ${fmtDec(inv.rateAct, 1)} %)`;
       invStrip.innerHTML = `
         <div class="fin-box"><span>Nouvelle annuité intégrée</span><strong>+${fmtEur(inv.annActive)} / an</strong><small>${diffTxt}</small></div>
-        <div class="fin-box"><span>Économie Prêt Vert (-0,60 pt)</span><strong class="ok">${fmtEur(inv.econPretVertTotal)} sur ${inv.years} ans</strong><small>Coût total intérêts estimé ${fmtEur(inv.coutInteretsActive)}</small></div>
+        <div class="fin-box"><span>Subvention + Prêt Vert</span><strong class="ok">${fmtEur(inv.subvAmt + inv.econPretVertTotal)}</strong><small>${inv.subvAmt > 0 ? `Subv. ${fmtEur(inv.subvAmt)} (${inv.subvPct} %) + Prêt Vert ${fmtEur(inv.econPretVertTotal)}` : `Économie Prêt Vert ${fmtEur(inv.econPretVertTotal)} sur ${inv.years} ans`}</small></div>
         <div class="fin-box"><span>Endettement après projet</span><strong class="${debtCls}">${fmtDec(calc.tauxEndettement, 1)} %</strong><small>DSCR base ${fmtDec(calc.dscr, 2)}× (sain sous 50 %)</small></div>
       `;
+      if (invNote) {
+        invNote.innerHTML = inv.subvAmt > 0
+          ? noticeHtml('warn', `<strong>Préfinancement à anticiper :</strong> les aides NAI Normandie / FranceAgriMer (${fmtEur(inv.subvAmt)}) sont versées après facture acquittée. Prévoir un crédit relais court terme et déposer la demande avant toute signature de devis.`)
+          : '';
+      }
     }
   }
 
@@ -1564,6 +1576,23 @@ function recalcAll() {
   const arbHtml = calc.arbitrages.map(t => noticeHtml('info', t)).join('');
   document.getElementById('ov-arb').innerHTML = arbHtml;
   document.getElementById('sim-arb').innerHTML = arbHtml;
+
+  const snapBar = document.getElementById('snap-bar');
+  const btnSnap = document.getElementById('btn-snap');
+  if (snapBar) {
+    if (STATE.snapshot && STATE.snapshot.farm === calc.type) {
+      const sp = STATE.snapshot;
+      const dEbe = calc.ebe - sp.ebe;
+      const dMs = calc.margeSecurite - sp.margeSecurite;
+      const dPm = calc.pmApres - sp.pmApres;
+      snapBar.innerHTML = noticeHtml(dMs >= 0 ? 'ok' : 'warn',
+        `<strong>Écart par rapport à votre scénario épinglé (${escHtml(sp.label)}) :</strong> EBE <strong>${fmtSigned(dEbe)}</strong>, disponible <strong>${fmtSigned(dMs)}</strong>, point mort <strong>${dPm > 0 ? '+' : ''}${fmtDec(dPm)} ${calc.unitePM}</strong>.`);
+      if (btnSnap) btnSnap.textContent = 'Effacer comparaison';
+    } else {
+      snapBar.innerHTML = '';
+      if (btnSnap) btnSnap.textContent = 'Épingler pour comparer';
+    }
+  }
 
   // Simulator P&L table (S0 vs Simulation)
   document.getElementById('sim-pnl-tbl').innerHTML = `
@@ -1924,13 +1953,15 @@ function resetFarmDefaults(msg = 'Cas type Calvados restauré.') {
     bocage: { ...DEFAULT_PROFILES.bocage }
   };
   STATE.startCash = 15000;
-  STATE.invest = { amount: 0, years: 7, rate: 4.1, differe: false };
+  STATE.invest = { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0 };
+  STATE.snapshot = null;
   STATE.isCustomized = false;
   document.getElementById('t-start').value = 15000;
   document.getElementById('inv-montant').value = 0;
   document.getElementById('inv-taux').value = 4.1;
   document.getElementById('inv-diff').checked = false;
   document.querySelectorAll('#inv-dur-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.dur) === 7));
+  document.querySelectorAll('#inv-subv-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.subv) === 0));
   document.getElementById('p-sau').value = 160;
   document.getElementById('b-sau').value = 120;
   document.getElementById('b-lait').value = 680;
@@ -1969,6 +2000,20 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-import').addEventListener('click', () => fileInp.click());
   fileInp.addEventListener('change', e => { if (e.target.files[0]) handleFileImport(e.target.files[0]); e.target.value = ''; });
   document.getElementById('btn-telepac-demo').addEventListener('click', loadTelepacDemo);
+  document.getElementById('btn-snap').addEventListener('click', () => {
+    if (STATE.snapshot && STATE.snapshot.farm === STATE.farm) {
+      STATE.snapshot = null;
+    } else if (STATE.lastCalc) {
+      STATE.snapshot = {
+        farm: STATE.farm,
+        label: `${STATE.preset} ${STATE.phase === 'an1_3' ? 'An 1-3' : 'An 4+'}`,
+        ebe: STATE.lastCalc.ebe,
+        margeSecurite: STATE.lastCalc.margeSecurite,
+        pmApres: STATE.lastCalc.pmApres
+      };
+    }
+    recalcAll();
+  });
   document.getElementById('btn-reset').addEventListener('click', () => resetFarmDefaults());
 
   const dlg = document.getElementById('legal-dialog');
@@ -2099,6 +2144,11 @@ window.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('#inv-dur-seg button').forEach(b => b.addEventListener('click', () => {
     STATE.invest.years = clampNum(b.dataset.dur, 5, 12, 7);
     document.querySelectorAll('#inv-dur-seg button').forEach(x => x.classList.toggle('active', Number(x.dataset.dur) === STATE.invest.years));
+    recalcAll();
+  }));
+  document.querySelectorAll('#inv-subv-seg button').forEach(b => b.addEventListener('click', () => {
+    STATE.invest.subvPct = clampNum(b.dataset.subv, 0, 50, 0);
+    document.querySelectorAll('#inv-subv-seg button').forEach(x => x.classList.toggle('active', Number(x.dataset.subv) === STATE.invest.subvPct));
     recalcAll();
   }));
 

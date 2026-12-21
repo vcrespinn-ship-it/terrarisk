@@ -265,6 +265,7 @@
                 <input type="file" id="file-import" accept=".csv,.json" hidden />
                 <button type="button" class="btn-chip" id="btn-import">Importer CSV / JSON</button>
                 <button type="button" class="btn-chip" id="btn-telepac-demo">Exemple CSV TelePAC</button>
+                <button type="button" class="btn-chip" id="btn-snap">Épingler pour comparer</button>
                 <button type="button" class="btn-chip muted" id="btn-reset">Réinitialiser</button>
               </div>
               <div id="import-feedback" aria-live="polite"></div>
@@ -373,6 +374,7 @@
                 <div><span>DSCR Base</span><strong class="num" id="kpi-dscr">--</strong></div>
               </div>
 
+              <div id="snap-bar" style="margin-bottom:14px;"></div>
               <div id="sim-arb" class="notice-stack" style="margin-bottom:16px;"></div>
 
               <div class="card">
@@ -503,7 +505,7 @@
             <div id="dep-note" class="notice-stack"></div>
           </div>
 
-          <!-- Simulateur d'investissement transition (annuité bancaire exacte) -->
+          <!-- Simulateur d'investissement transition (annuité bancaire exacte + aides NAI) -->
           <div class="card">
             <div class="card-hd">
               <h2>Simuler un nouvel investissement (matériel, bâtiment, haies)</h2>
@@ -516,7 +518,7 @@
             </div>
             <div class="inv-grid">
               <div class="sl-group" style="margin:0;">
-                <div class="sl-top"><label for="inv-montant">Montant emprunté</label><span class="sl-val num" id="v-inv-montant">0 €</span></div>
+                <div class="sl-top"><label for="inv-montant">Investissement HT</label><span class="sl-val num" id="v-inv-montant">0 €</span></div>
                 <input type="range" id="inv-montant" min="0" max="150000" step="5000" value="0" />
               </div>
               <div class="sl-group" style="margin:0;">
@@ -528,7 +530,17 @@
                 <span class="sw"><input type="checkbox" id="inv-diff" /><span class="sw-track"></span></span>
               </label>
             </div>
-            <div class="fin-strip" id="inv-strip" style="margin-top:16px;margin-bottom:0;"></div>
+            <div class="inline-ctrl" style="margin-top:14px;">
+              <span>Aide NAI Normandie / FranceAgriMer</span>
+              <div class="seg" id="inv-subv-seg" role="group" aria-label="Taux de subvention investissement">
+                <button type="button" data-subv="0" class="active">0 %</button>
+                <button type="button" data-subv="30">30 % Transition</button>
+                <button type="button" data-subv="40">40 % JA / Élevage</button>
+                <button type="button" data-subv="50">50 % CUMA / GIEE</button>
+              </div>
+            </div>
+            <div class="fin-strip" id="inv-strip" style="margin-top:14px;margin-bottom:0;"></div>
+            <div id="inv-note" class="notice-stack" style="margin-top:12px;"></div>
           </div>
 
           <!-- Sensibilité rapide EBE & Calendrier annuel -->
