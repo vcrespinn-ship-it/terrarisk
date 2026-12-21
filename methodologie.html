@@ -315,7 +315,8 @@
         <p>Lorsqu'un nouvel investissement est testé (matériel, bâtiment ou plantation de haies), l'utilisateur choisit d'abord sa quote-part d'acquisition (100 % en individuel, 50 % en copropriété ou 25 % en CUMA) pour éviter le suréquipement. La subvention régionale Normandie Agriculture Investissement (NAI / FEADER) ou FranceAgriMer Agroéquipement (30 % transition ou haies, 40 % Jeune Agriculteur ou élevage, 50 % majoration CUMA ou GIEE) est ensuite déduite de cette quote-part pour obtenir le capital emprunté. L'annuité bancaire constante suit la formule actuarielle standard, avec bonification de 0,60 point lorsque le Prêt Transition Vert est actif, et un échéancier détaillé année par année décompose intérêts, capital remboursé et capital restant dû jusqu'à zéro. Avec le différé de capital sur 24 mois, seules les charges d'intérêts sont payées en années 1 et 2, puis le capital est amorti sur la durée restante. Les aides publiques étant versées après facture acquittée, un crédit relais court terme reste à prévoir.</p>
         <div class="formula">
           Annuité constante = C × r / (1 - (1 + r)^(-n))<br />
-          Avec différé 24 mois = C × r en années 1-2, puis C × r / (1 - (1 + r)^(-(n - 2)))
+          Avec différé 24 mois = C × r en années 1-2, puis C × r / (1 - (1 + r)^(-(n - 2)))<br />
+          Capacité d'emprunt bancable restante = max(0, min(0,50 × EBE ; (EBE - Prélèvements) / 1,25) - Annuités existantes) × (1 - (1 + r)^(-n)) / r
         </div>
         <p>Les sensibilités directes sur l'EBE mesurent l'effet immédiat d'une variation unitaire de prix ou de rendement sur les tonnages, volumes de lait, achats d'azote (conversion ammonitrate 33,5 % à 335 kg N par tonne) et achats résiduels de soja de la ferme simulée.</p>
       </section>

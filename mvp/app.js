@@ -293,6 +293,23 @@ function calcLoanSchedule(amountHT, ratePct, years, pretVertOn, differe24, phase
   };
 }
 
+/* ---------- CAPACITÉ D'EMPRUNT BANCABLE MAXIMALE (ACTUARIELLE INVERSE EXACTE) ---------- */
+function calcBorrowingCapacity(calc) {
+  const inv = calc.invLoan;
+  const annBase = Math.max(0, calc.annuitesNettes - (inv ? inv.annActive : 0));
+  const annMaxDebt = Math.max(0, calc.ebe * 0.50);
+  const annMaxDscr = Math.max(0, (calc.ebe - calc.prelevements) / 1.25);
+  const annMaxTot = Math.min(annMaxDebt, annMaxDscr);
+  const annMarge = Math.max(0, annMaxTot - annBase);
+  const n = inv ? inv.years : 7;
+  const r = Math.max(0.005, (inv ? inv.rateAct : 3.5) / 100);
+  const capMaxEmprunt = annMarge > 0 ? annMarge * (1 - Math.pow(1 + r, -n)) / r : 0;
+  const shFactor = ((inv ? inv.sharePct : 100) / 100) * (1 - (inv ? inv.subvPct : 0) / 100);
+  const invMaxHT = shFactor > 0 ? capMaxEmprunt / shFactor : capMaxEmprunt;
+  const bindingRule = annMaxDebt <= annMaxDscr ? 'plafond 50 % annuités / EBE' : 'plafond DSCR 1,25×';
+  return { annMaxTot, annBase, annMarge, capMaxEmprunt, invMaxHT, bindingRule, years: n, rateAct: r * 100 };
+}
+
 /* ---------- CALCUL PLAINE (COMPTABILITÉ AGRICOLE COMPLÈTE) ---------- */
 function readPlaineInputs() {
   const prof = STATE.farmProfiles.plaine;
@@ -1489,12 +1506,16 @@ function renderInvestmentAndSensitivity(calc) {
   const invNote = document.getElementById('inv-note');
   const schedDetails = document.getElementById('inv-sched-details');
   const schedTbl = document.getElementById('inv-sched-tbl');
+  const cap = calcBorrowingCapacity(calc);
   if (invStrip) {
     if (inv.amount <= 0) {
+      const capSub = (inv.sharePct < 100 || inv.subvPct > 0)
+        ? `Soit jusqu'à ${fmtEur(cap.invMaxHT)} HT matériel (part ${inv.sharePct} %, aide ${inv.subvPct} %)`
+        : `Sur ${cap.years} ans à ${fmtDec(cap.rateAct, 1)} % (${cap.bindingRule})`;
       invStrip.innerHTML = `
-        <div class="fin-box"><span>Nouvelle annuité</span><strong>0 € / an</strong><small>Déplacez le curseur pour tester un projet (semoir, bâtiment, haies)</small></div>
-        <div class="fin-box"><span>Subvention et Prêt Vert</span><strong>0 €</strong><small>Quote-part ${inv.sharePct} %, aide NAI ${inv.subvPct} %, taux ${fmtDec(inv.rateAct, 1)} %</small></div>
-        <div class="fin-box"><span>Endettement après projet</span><strong class="${calc.tauxEndettement < 50 ? 'ok' : (calc.tauxEndettement <= 65 ? 'warn' : 'neg')}">${fmtDec(calc.tauxEndettement, 1)} %</strong><small>Annuités totales ${fmtEur(calc.annuitesNettes)} / an</small></div>
+        <div class="fin-box"><span>Capacité d'emprunt bancable</span><strong class="${cap.capMaxEmprunt > 0 ? 'ok' : 'warn'}">${fmtEur(cap.capMaxEmprunt)}</strong><small>${capSub}</small></div>
+        <div class="fin-box"><span>Marge d'annuité disponible</span><strong>+${fmtEur(cap.annMarge)} / an</strong><small>Déplacez le curseur pour tester un projet (semoir, bâtiment)</small></div>
+        <div class="fin-box"><span>Endettement actuel</span><strong class="${calc.tauxEndettement < 50 ? 'ok' : (calc.tauxEndettement <= 65 ? 'warn' : 'neg')}">${fmtDec(calc.tauxEndettement, 1)} %</strong><small>Annuités ${fmtEur(calc.annuitesNettes)} / an, DSCR ${fmtDec(calc.dscr, 2)}×</small></div>
       `;
       if (invNote) invNote.innerHTML = '';
       if (schedDetails) schedDetails.style.display = 'none';
@@ -1508,7 +1529,7 @@ function renderInvestmentAndSensitivity(calc) {
       invStrip.innerHTML = `
         <div class="fin-box"><span>Nouvelle annuité intégrée</span><strong>+${fmtEur(inv.annActive)} / an</strong><small>${diffTxt}</small></div>
         <div class="fin-box"><span>Subvention + Prêt Vert</span><strong class="ok">${fmtEur(inv.subvAmt + inv.econPretVertTotal)}</strong><small>${inv.subvAmt > 0 ? `Subv. ${fmtEur(inv.subvAmt)} (${inv.subvPct} %) + Prêt Vert ${fmtEur(inv.econPretVertTotal)}` : `Économie Prêt Vert ${fmtEur(inv.econPretVertTotal)} sur ${inv.years} ans`}</small></div>
-        <div class="fin-box"><span>Endettement après projet</span><strong class="${debtCls}">${fmtDec(calc.tauxEndettement, 1)} %</strong><small>DSCR base ${fmtDec(calc.dscr, 2)}× (sain sous 50 %)</small></div>
+        <div class="fin-box"><span>Endettement après projet</span><strong class="${debtCls}">${fmtDec(calc.tauxEndettement, 1)} %</strong><small>DSCR ${fmtDec(calc.dscr, 2)}× | Cap. max emprunt ${fmtEur(cap.capMaxEmprunt)}</small></div>
       `;
       if (invNote) {
         invNote.innerHTML = inv.subvAmt > 0
