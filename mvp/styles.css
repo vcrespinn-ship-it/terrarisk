@@ -785,6 +785,13 @@ input[type="range"]::-moz-range-thumb {
 .adv-details summary::after { content: "+"; font-size: 1rem; font-weight: 700; color: var(--brand); }
 .adv-details[open] summary::after { content: "-"; }
 .adv-body { padding: 4px 12px 12px; border-top: 1px solid var(--border); }
+.n-eq {
+  margin-top: 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-3);
+  line-height: 1.35;
+}
 .sub-lbl {
   font-size: 0.76rem;
   font-weight: 700;
@@ -1013,6 +1020,14 @@ th.r, td.r { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .pp-title p { margin: 3px 0 0; font-size: 0.86rem; color: var(--ink-2); }
 
 .pp-sec { margin-top: 22px; min-width: 0; }
+.pp-chart {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px 4px;
+  background: var(--bg-canvas);
+}
+.pp-chart svg { width: 100%; height: auto; display: block; }
 .pp-sec h3 {
   margin: 0 0 10px;
   font-size: 0.84rem;

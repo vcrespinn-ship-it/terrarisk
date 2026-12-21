@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'terrarisk-v5-4';
+const CACHE_NAME = 'terrarisk-v5-5';
 const PRECACHE_URLS = [
   './',
   './index.html',

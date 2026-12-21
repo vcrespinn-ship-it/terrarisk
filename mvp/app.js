@@ -1378,7 +1378,34 @@ function renderInvestmentAndSensitivity(calc) {
 }
 
 /* ---------- PASSEPORT BANQUE A4 (2 PAGES) ---------- */
+function renderPassportCashSvg(cf, cf0) {
+  const all = [...cf.rows.map(r => r.bal), ...cf0.rows.map(r => r.bal), 0];
+  const maxV = Math.max(...all, 25000) * 1.15;
+  const minV = Math.min(...all, -10000) * 1.18;
+  const W = 720, H = 138, pL = 48, pR = 16, pT = 14, pB = 24;
+  const pW = W - pL - pR, pH = H - pT - pB;
+  const xS = i => pL + (i / 11) * pW;
+  const yS = v => pT + ((maxV - v) / (maxV - minV)) * pH;
+  const y0 = yS(0);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Courbe mensuelle du solde de trésorerie">`;
+  if (minV < 0) svg += `<rect x="${pL}" y="${y0.toFixed(1)}" width="${pW}" height="${Math.max(0, pT + pH - y0).toFixed(1)}" fill="#FCECEC" opacity="0.7"/>`;
+  svg += `<line x1="${pL}" y1="${y0.toFixed(1)}" x2="${W - pR}" y2="${y0.toFixed(1)}" stroke="#9B1C1C" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+  svg += `<text x="${pL - 6}" y="${(y0 + 3).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="700" font-family="Source Sans 3, sans-serif" fill="#9B1C1C">0 €</text>`;
+  const p0 = cf0.rows.map((r, i) => `${xS(i).toFixed(1)},${yS(r.bal).toFixed(1)}`).join(' L');
+  const p1 = cf.rows.map((r, i) => `${xS(i).toFixed(1)},${yS(r.bal).toFixed(1)}`).join(' L');
+  svg += `<path d="M${p0}" fill="none" stroke="#8E99A2" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  svg += `<path d="M${p1}" fill="none" stroke="#10253A" stroke-width="2.2" stroke-linejoin="round"/>`;
+  cf.rows.forEach((r, i) => {
+    const cx = xS(i), cy = yS(r.bal);
+    svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3" fill="#FFFFFF" stroke="${r.bal < 0 ? '#9B1C1C' : '#0F5132'}" stroke-width="1.8"/>`;
+    svg += `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="9.5" font-weight="600" font-family="Source Sans 3, sans-serif" fill="#374147">${r.m}</text>`;
+  });
+  svg += `</svg>`;
+  return svg;
+}
+
 function renderPassport(calc, s0, sc, cf) {
+  const cf0 = computeMonthlyCashflow(s0, 0, STATE.startCash);
   const prof = STATE.farmProfiles[STATE.farm];
   const fin = computeGreenFinancing(calc, s0);
   const chocs = getChocs(calc.type);
@@ -1472,6 +1499,7 @@ function renderPassport(calc, s0, sc, cf) {
         <div class="fin-box"><span>Prêt vert (-0,60 pt)</span><strong class="ok">${fmtEur(fin.bonif5y + calc.invLoan.econPretVertTotal)}</strong><small>${calc.invLoan.amount > 0 ? `Inclut projet ${fmtEur(calc.invLoan.amount)} sur ${calc.invLoan.years} ans` : (calc.mrcActif ? `MRC active (net ${fmtEur(calc.mrcNet)}/an)` : 'MRC non activée')}</small></div>
         <div class="fin-box"><span>Plafond DEP annuel</span><strong>${fmtEur(calc.dep.plafond)}</strong><small>Économie fiscale/MSA est. ${fmtEur(calc.dep.econFiscSoc)}</small></div>
       </div>
+      <div class="pp-chart">${renderPassportCashSvg(cf, cf0)}</div>
     </div>
 
     <div class="pp-sec">
@@ -1574,7 +1602,9 @@ function recalcAll() {
     document.getElementById('v-p-ift').textContent = `-${document.getElementById('p-ift').value} %`;
     document.getElementById('v-p-rdt-ble').textContent = `${fmtDec(calc.rdtBleBase, 1)} t/ha`;
     document.getElementById('v-p-px-ble').textContent = `${Math.round(calc.pxBleBase)} €/t`;
-    document.getElementById('v-p-px-n').textContent = `${fmtDec(calc.pxAzoteKg, 2)} €/kg N (${Math.round(calc.pxAzoteKg * 335)} €/t)`;
+    document.getElementById('v-p-px-n').textContent = `${fmtDec(calc.pxAzoteKg, 2)} €/kg N`;
+    const eqP = document.getElementById('eq-p-n');
+    if (eqP) eqP.textContent = `Ammonitrate 33,5 % ${Math.round(calc.pxAzoteKg * 335)} €/t | Sol. N39 ${Math.round(calc.pxAzoteKg * 300)} €/t (${Math.round(calc.pxAzoteKg * 390)} €/m³) | Urée 46 % ${Math.round(calc.pxAzoteKg * 460)} €/t`;
     ['eco', 'pse', 'filiere', 'lbc', 'mrc', 'pret', 'diff'].forEach(k => {
       const el = document.getElementById(`lc-p-${k}`);
       if (el) el.classList.toggle('is-on', document.getElementById(`p-${k}`).checked);
@@ -1587,7 +1617,9 @@ function recalcAll() {
     document.getElementById('v-b-azote').textContent = `-${document.getElementById('b-azote').value} %`;
     document.getElementById('v-b-px-lait').textContent = `${Math.round(calc.pxLait)} €/1 000 L`;
     document.getElementById('v-b-px-soja').textContent = `${Math.round(calc.pxSoja)} €/t`;
-    document.getElementById('v-b-px-n').textContent = `${fmtDec(calc.pxAzoteKg, 2)} €/kg N (${Math.round(calc.pxAzoteKg * 335)} €/t)`;
+    document.getElementById('v-b-px-n').textContent = `${fmtDec(calc.pxAzoteKg, 2)} €/kg N`;
+    const eqB = document.getElementById('eq-b-n');
+    if (eqB) eqB.textContent = `Ammonitrate 33,5 % ${Math.round(calc.pxAzoteKg * 335)} €/t | Sol. N39 ${Math.round(calc.pxAzoteKg * 300)} €/t (${Math.round(calc.pxAzoteKg * 390)} €/m³) | Urée 46 % ${Math.round(calc.pxAzoteKg * 460)} €/t`;
     ['eco', 'bonushaies', 'pse', 'filiere', 'lbc', 'mrc', 'pret', 'diff'].forEach(k => {
       const el = document.getElementById(`lc-b-${k}`);
       if (el) el.classList.toggle('is-on', document.getElementById(`b-${k}`).checked);
@@ -2015,12 +2047,30 @@ function loadTelepacDemo() {
 
 function saveLocalState() {
   try {
-    localStorage.setItem('terrarisk_v5_profiles', JSON.stringify(STATE.farmProfiles));
+    const payload = {
+      profiles: STATE.farmProfiles,
+      startCash: STATE.startCash,
+      invest: STATE.invest,
+      customSliders: {
+        pSau: Number(document.getElementById('p-sau').value),
+        pRdtBle: Number(document.getElementById('p-rdt-ble').value),
+        pPxBle: Number(document.getElementById('p-px-ble').value),
+        pPxN: Number(document.getElementById('p-px-n').value),
+        bSau: Number(document.getElementById('b-sau').value),
+        bLait: Number(document.getElementById('b-lait').value),
+        bHaies: Number(document.getElementById('b-haies').value),
+        bPxLait: Number(document.getElementById('b-px-lait').value),
+        bPxSoja: Number(document.getElementById('b-px-soja').value),
+        bPxN: Number(document.getElementById('b-px-n').value)
+      }
+    };
+    localStorage.setItem('terrarisk_v5_state', JSON.stringify(payload));
   } catch (_) {}
 }
 
 function resetFarmDefaults(msg = 'Cas type Calvados restauré.') {
   try {
+    localStorage.removeItem('terrarisk_v5_state');
     localStorage.removeItem('terrarisk_v5_profiles');
     localStorage.removeItem('terrarisk_v4_profiles');
     localStorage.removeItem('terrarisk_v31_profiles');
@@ -2120,18 +2170,48 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('offline', updateProvenanceBar);
 
   try {
-    const saved = JSON.parse(localStorage.getItem('terrarisk_v5_profiles') || 'null');
-    if (saved && saved.plaine && saved.bocage) {
+    const saved = JSON.parse(localStorage.getItem('terrarisk_v5_state') || 'null');
+    if (saved && saved.profiles && saved.profiles.plaine && saved.profiles.bocage) {
       ['plaine', 'bocage'].forEach(k => {
         const def = DEFAULT_PROFILES[k];
+        const sp = saved.profiles[k];
         STATE.farmProfiles[k] = {
-          nom: String(saved[k].nom || def.nom).slice(0, 60),
-          commune: String(saved[k].commune || def.commune).slice(0, 45),
-          associes: clampNum(saved[k].associes, 1, 4, def.associes),
-          annuites: clampNum(saved[k].annuites, 15000, 120000, def.annuites),
-          prelevements: clampNum(saved[k].prelevements, 18000, 96000, def.prelevements)
+          nom: String(sp.nom || def.nom).slice(0, 60),
+          commune: String(sp.commune || def.commune).slice(0, 45),
+          associes: clampNum(sp.associes, 1, 4, def.associes),
+          annuites: clampNum(sp.annuites, 15000, 120000, def.annuites),
+          prelevements: clampNum(sp.prelevements, 18000, 96000, def.prelevements)
         };
       });
+      STATE.startCash = clampNum(saved.startCash, 0, 60000, 15000);
+      document.getElementById('t-start').value = STATE.startCash;
+      if (saved.invest && typeof saved.invest === 'object') {
+        STATE.invest = {
+          amount: clampNum(saved.invest.amount, 0, 150000, 0),
+          years: clampNum(saved.invest.years, 5, 12, 7),
+          rate: clampNum(saved.invest.rate, 2.5, 6.0, 4.1),
+          differe: !!saved.invest.differe,
+          subvPct: clampNum(saved.invest.subvPct, 0, 50, 0)
+        };
+        document.getElementById('inv-montant').value = STATE.invest.amount;
+        document.getElementById('inv-taux').value = STATE.invest.rate;
+        document.getElementById('inv-diff').checked = STATE.invest.differe;
+        document.querySelectorAll('#inv-dur-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.dur) === STATE.invest.years));
+        document.querySelectorAll('#inv-subv-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.subv) === STATE.invest.subvPct));
+      }
+      if (saved.customSliders && typeof saved.customSliders === 'object') {
+        const cs = saved.customSliders;
+        document.getElementById('p-sau').value = clampNum(cs.pSau, 60, 320, 160);
+        document.getElementById('p-rdt-ble').value = clampNum(cs.pRdtBle, 6.0, 11.0, 8.5);
+        document.getElementById('p-px-ble').value = clampNum(cs.pPxBle, 160, 280, 205);
+        document.getElementById('p-px-n').value = clampNum(cs.pPxN, 1.0, 2.5, 1.55);
+        document.getElementById('b-sau').value = clampNum(cs.bSau, 50, 240, 120);
+        document.getElementById('b-lait').value = clampNum(cs.bLait, 350, 1200, 680);
+        document.getElementById('b-haies').value = clampNum(cs.bHaies, 0, 18, 8);
+        document.getElementById('b-px-lait').value = clampNum(cs.bPxLait, 380, 580, 460);
+        document.getElementById('b-px-soja').value = clampNum(cs.bPxSoja, 342, 622, 462);
+        document.getElementById('b-px-n').value = clampNum(cs.bPxN, 1.0, 2.5, 1.55);
+      }
       STATE.isCustomized = true;
     }
   } catch (_) {}
