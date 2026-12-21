@@ -254,6 +254,9 @@ function readPlaineInputs() {
     legPct: clampNum(document.getElementById('p-leg').value, 0, 25, 17.5),
     redN: clampNum(document.getElementById('p-azote').value, 0, 35, 25),
     redIft: clampNum(document.getElementById('p-ift').value, 0, 40, 25),
+    rdtBle: clampNum(document.getElementById('p-rdt-ble').value, 6.0, 11.0, 8.5),
+    pxBle: clampNum(document.getElementById('p-px-ble').value, 160, 280, 205),
+    pxAzoteKg: clampNum(document.getElementById('p-px-n').value, 1.0, 2.5, 1.55),
     ecoSup: document.getElementById('p-eco').checked,
     pse: document.getElementById('p-pse').checked,
     filiere: document.getElementById('p-filiere').checked,
@@ -268,6 +271,10 @@ function readPlaineInputs() {
 function calcPlaine(inp, phase) {
   const sau = inp.sau;
   const assoc = Math.max(1, Math.min(4, Math.round(inp.associes || 1)));
+  const rdtBleBase = clampNum(inp.rdtBle ?? 8.5, 6.0, 11.0, 8.5);
+  const soilScale = rdtBleBase / REF.cultures.ble.rdt;
+  const pxBleBase = clampNum(inp.pxBle ?? REF.cultures.ble.px, 160, 280, REF.cultures.ble.px);
+  const pxAzoteKg = clampNum(inp.pxAzoteKg ?? REF.px.azoteKgN, 1.0, 2.5, REF.px.azoteKgN);
   const partLeg = inp.legPct / 100;
   const rest = 1 - partLeg;
   const asso = {
@@ -290,14 +297,15 @@ function calcPlaine(inp, phase) {
 
   for (const [k, ha] of Object.entries(asso)) {
     const c = REF.cultures[k];
-    const prod = ha * c.rdt * rdtFactor;
-    caVentes += prod * c.px;
+    const prod = ha * (c.rdt * soilScale) * rdtFactor;
+    const pxUnit = k === 'ble' ? pxBleBase : c.px;
+    caVentes += prod * pxUnit;
     if (k === 'ble') tBle += prod;
     if (k === 'colza') tColza += prod;
     if (c.leg) haLeg += ha;
     const nHa = c.n * (1 - inp.redN / 100);
     nTotal += ha * nHa;
-    const costNHa = nHa * REF.px.azoteKgN;
+    const costNHa = nHa * pxAzoteKg;
     chargesAzote += ha * costNHa;
     const econPhytoHa = (inp.redIft / 100) * (c.ift * 28);
     chargesOp += ha * (costNHa + c.opAutres - econPhytoHa + surcoutCouvertsHa);
@@ -371,7 +379,7 @@ function calcPlaine(inp, phase) {
 
   // Point mort trésorerie EXACT équivalent blé : à ce prix (proportionnel sur ventes), margeSecurite === 0 et DSCR === 1,00x
   const kEq = caVentes > 0 ? (caVentes - margeSecurite) / caVentes : 1;
-  const pmApres = REF.cultures.ble.px * kEq;
+  const pmApres = pxBleBase * kEq;
   const coussinPrixPct = caVentes > 0 ? (margeSecurite / caVentes) * 100 : 0;
 
   const amortEst = 44000 * (sau / 160);
@@ -404,7 +412,7 @@ function calcPlaine(inp, phase) {
       { nom: 'Prime filière bas-carbone', val: filiere, tag: 'Filière' },
       { nom: 'Label Bas-Carbone sols', val: lbc, tag: 'Carbone' }
     ],
-    dep, resultatCourantEst, encoursVert, tBle, tColza, invLoan
+    dep, resultatCourantEst, encoursVert, tBle, tColza, invLoan, rdtBleBase, pxBleBase, pxAzoteKg
   };
 }
 
@@ -420,6 +428,9 @@ function readBocageInputs() {
     haiesKm: clampNum(document.getElementById('b-haies').value, 0, 18, 8),
     redSoja: clampNum(document.getElementById('b-soja').value, 0, 75, 60),
     redN: clampNum(document.getElementById('b-azote').value, 0, 45, 35),
+    pxLait: clampNum(document.getElementById('b-px-lait').value, 380, 580, 460),
+    pxSoja: clampNum(document.getElementById('b-px-soja').value, 342, 622, 462),
+    pxAzoteKg: clampNum(document.getElementById('b-px-n').value, 1.0, 2.5, 1.55),
     ecoSup: document.getElementById('b-eco').checked,
     bonusHaies: document.getElementById('b-bonushaies').checked,
     pse: document.getElementById('b-pse').checked,
@@ -440,7 +451,9 @@ function calcBocage(inp, phase) {
   const intensite = Math.min(1, (inp.redSoja / 60 + inp.redN / 35) / 2);
 
   const volKL = inp.laitKL * (1 + (phase === 'an1_3' ? (-4.0 * intensite) : (-1.0 * intensite)) / 100);
-  const pxLait = 460;
+  const pxLait = clampNum(inp.pxLait ?? 460, 380, 580, 460);
+  const pxSoja = clampNum(inp.pxSoja ?? REF.px.sojaT, 342, 622, REF.px.sojaT);
+  const pxAzoteKg = clampNum(inp.pxAzoteKg ?? REF.px.azoteKgN, 1.0, 2.5, REF.px.azoteKgN);
   const caLait = volKL * pxLait;
   const haLegFourr = Math.round(18 * scaleSau * (inp.redSoja / 60));
   const haCerBase = 20 * scaleSau;
@@ -451,13 +464,14 @@ function calcBocage(inp, phase) {
 
   const sojaBaseT = 48 * scaleLait;
   const sojaEviteT = sojaBaseT * (inp.redSoja / 100);
-  const econSoja = sojaEviteT * REF.px.sojaT;
+  const econSoja = sojaEviteT * pxSoja;
   const econConcentres = volKL * (phase === 'an1_3' ? 4 : 14) * (inp.redSoja / 60);
   const surcoutMeteils = 5400 * scaleSau * (inp.redSoja / 60);
-  const chargesAlim = Math.max(30000 * scaleLait, 92000 * scaleLait - econSoja - econConcentres);
+  const surcoutSojaPrix = (sojaBaseT - sojaEviteT) * (pxSoja - REF.px.sojaT);
+  const chargesAlim = Math.max(30000 * scaleLait, 92000 * scaleLait - econSoja - econConcentres + surcoutSojaPrix);
 
   const nBaseKg = 14400 * scaleSau;
-  const chargesEngrais = nBaseKg * (1 - inp.redN / 100) * REF.px.azoteKgN;
+  const chargesEngrais = nBaseKg * (1 - inp.redN / 100) * pxAzoteKg;
   const chargesAutresOp = (46000 * scaleLait) + (30000 * scaleSau) + surcoutMeteils;
   const mrcPrimeBrute = inp.mrc ? sau * REF.mrc.primeBruteBocageHa : 0;
   const mrcNet = inp.mrc ? mrcPrimeBrute * (1 - REF.mrc.subvTaux) : 0;
@@ -567,7 +581,7 @@ function calcBocage(inp, phase) {
     dep, resultatCourantEst, encoursVert,
     sojaRestantT: Math.max(0, sojaBaseT - sojaEviteT),
     nRestantKg: nBaseKg * (1 - inp.redN / 100),
-    invLoan
+    invLoan, pxSoja, pxAzoteKg
   };
 }
 
@@ -696,12 +710,14 @@ function getS0Calc(calc, phaseOverride) {
   if (calc.type === 'plaine') {
     return calcPlaine({
       sau: calc.sau, associes: calc.assoc, annuites: calc.annuitesBrutes, prelevements: calc.prelevements,
+      rdtBle: calc.rdtBleBase, pxBle: calc.pxBleBase, pxAzoteKg: calc.pxAzoteKg,
       legPct: 0, redN: 0, redIft: 0, ecoSup: false, pse: false, filiere: false, lbc: false, mrc: false, pret: false, differe: false
     }, ph);
   }
   return calcBocage({
     sau: calc.sau, associes: calc.assoc, annuites: calc.annuitesBrutes, prelevements: calc.prelevements,
-    laitKL: calc.baseLaitKL, haiesKm: calc.haiesKm, redSoja: 0, redN: 0,
+    laitKL: calc.baseLaitKL, haiesKm: calc.haiesKm, pxLait: calc.pxLait, pxSoja: calc.pxSoja, pxAzoteKg: calc.pxAzoteKg,
+    redSoja: 0, redN: 0,
     ecoSup: false, bonusHaies: false, pse: false, filiere: false, lbc: false, mrc: false, pret: false, differe: false
   }, ph);
 }
@@ -1556,6 +1572,9 @@ function recalcAll() {
     document.getElementById('v-p-leg').textContent = `${fmtDec(document.getElementById('p-leg').value)} %`;
     document.getElementById('v-p-azote').textContent = `-${document.getElementById('p-azote').value} %`;
     document.getElementById('v-p-ift').textContent = `-${document.getElementById('p-ift').value} %`;
+    document.getElementById('v-p-rdt-ble').textContent = `${fmtDec(calc.rdtBleBase, 1)} t/ha`;
+    document.getElementById('v-p-px-ble').textContent = `${Math.round(calc.pxBleBase)} €/t`;
+    document.getElementById('v-p-px-n').textContent = `${fmtDec(calc.pxAzoteKg, 2)} €/kg N (${Math.round(calc.pxAzoteKg * 335)} €/t)`;
     ['eco', 'pse', 'filiere', 'lbc', 'mrc', 'pret', 'diff'].forEach(k => {
       const el = document.getElementById(`lc-p-${k}`);
       if (el) el.classList.toggle('is-on', document.getElementById(`p-${k}`).checked);
@@ -1566,6 +1585,9 @@ function recalcAll() {
     document.getElementById('v-b-haies').textContent = `${fmtDec(calc.haiesKm)} km`;
     document.getElementById('v-b-soja').textContent = `-${document.getElementById('b-soja').value} %`;
     document.getElementById('v-b-azote').textContent = `-${document.getElementById('b-azote').value} %`;
+    document.getElementById('v-b-px-lait').textContent = `${Math.round(calc.pxLait)} €/1 000 L`;
+    document.getElementById('v-b-px-soja').textContent = `${Math.round(calc.pxSoja)} €/t`;
+    document.getElementById('v-b-px-n').textContent = `${fmtDec(calc.pxAzoteKg, 2)} €/kg N (${Math.round(calc.pxAzoteKg * 335)} €/t)`;
     ['eco', 'bonushaies', 'pse', 'filiere', 'lbc', 'mrc', 'pret', 'diff'].forEach(k => {
       const el = document.getElementById(`lc-b-${k}`);
       if (el) el.classList.toggle('is-on', document.getElementById(`b-${k}`).checked);
@@ -2018,9 +2040,15 @@ function resetFarmDefaults(msg = 'Cas type Calvados restauré.') {
   document.querySelectorAll('#inv-dur-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.dur) === 7));
   document.querySelectorAll('#inv-subv-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.subv) === 0));
   document.getElementById('p-sau').value = 160;
+  document.getElementById('p-rdt-ble').value = 8.5;
+  document.getElementById('p-px-ble').value = 205;
+  document.getElementById('p-px-n').value = 1.55;
   document.getElementById('b-sau').value = 120;
   document.getElementById('b-lait').value = 680;
   document.getElementById('b-haies').value = 8;
+  document.getElementById('b-px-lait').value = 460;
+  document.getElementById('b-px-soja').value = 462;
+  document.getElementById('b-px-n').value = 1.55;
   setFarm(STATE.farm);
   applyPreset('S2');
   showImportFeedback(msg, 'info');
@@ -2145,7 +2173,7 @@ window.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-ms]').forEach(b => b.classList.remove('active'));
     recalcAll();
   };
-  ['p-sau', 'p-leg', 'p-azote', 'p-ift', 'b-sau', 'b-lait', 'b-haies', 'b-soja', 'b-azote'].forEach(id => {
+  ['p-sau', 'p-leg', 'p-azote', 'p-ift', 'p-rdt-ble', 'p-px-ble', 'p-px-n', 'b-sau', 'b-lait', 'b-haies', 'b-soja', 'b-azote', 'b-px-lait', 'b-px-soja', 'b-px-n'].forEach(id => {
     document.getElementById(id).addEventListener('input', markCustom);
   });
   ['p-eco', 'p-pse', 'p-filiere', 'p-lbc', 'p-mrc', 'p-pret', 'p-diff', 'b-eco', 'b-bonushaies', 'b-pse', 'b-filiere', 'b-lbc', 'b-mrc', 'b-pret', 'b-diff'].forEach(id => {

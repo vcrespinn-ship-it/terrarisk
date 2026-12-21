@@ -315,6 +315,24 @@
                   <input type="range" id="p-ift" min="0" max="40" step="5" value="25" />
                 </div>
 
+                <details class="adv-details" id="adv-plaine">
+                  <summary>Ajuster rendements et prix de base (optionnel)</summary>
+                  <div class="adv-body">
+                    <div class="sl-group">
+                      <div class="sl-top"><label for="p-rdt-ble">Potentiel rendement blé (sol)</label><span class="sl-val num" id="v-p-rdt-ble">8,5 t/ha</span></div>
+                      <input type="range" id="p-rdt-ble" min="6.0" max="11.0" step="0.5" value="8.5" />
+                    </div>
+                    <div class="sl-group">
+                      <div class="sl-top"><label for="p-px-ble">Prix de base blé tendre</label><span class="sl-val num" id="v-p-px-ble">205 €/t</span></div>
+                      <input type="range" id="p-px-ble" min="160" max="280" step="5" value="205" />
+                    </div>
+                    <div class="sl-group">
+                      <div class="sl-top"><label for="p-px-n">Coût unité d'azote</label><span class="sl-val num" id="v-p-px-n">1,55 €/kg N (519 €/t)</span></div>
+                      <input type="range" id="p-px-n" min="1.00" max="2.50" step="0.05" value="1.55" />
+                    </div>
+                  </div>
+                </details>
+
                 <div class="hr"></div>
                 <div class="sub-lbl">Aides et protections activées</div>
                 <div class="lever-list">
@@ -350,6 +368,24 @@
                   <div class="sl-top"><label for="b-azote">Réduction engrais azoté</label><span class="sl-val num" id="v-b-azote">-35 %</span></div>
                   <input type="range" id="b-azote" min="0" max="45" step="5" value="35" />
                 </div>
+
+                <details class="adv-details" id="adv-bocage">
+                  <summary>Ajuster prix lait, soja et azote (optionnel)</summary>
+                  <div class="adv-body">
+                    <div class="sl-group">
+                      <div class="sl-top"><label for="b-px-lait">Prix lait de base (standard ou AOP)</label><span class="sl-val num" id="v-b-px-lait">460 €/1 000 L</span></div>
+                      <input type="range" id="b-px-lait" min="380" max="580" step="10" value="460" />
+                    </div>
+                    <div class="sl-group">
+                      <div class="sl-top"><label for="b-px-soja">Prix tourteau de soja</label><span class="sl-val num" id="v-b-px-soja">462 €/t</span></div>
+                      <input type="range" id="b-px-soja" min="342" max="622" step="10" value="462" />
+                    </div>
+                    <div class="sl-group">
+                      <div class="sl-top"><label for="b-px-n">Coût unité d'azote</label><span class="sl-val num" id="v-b-px-n">1,55 €/kg N (519 €/t)</span></div>
+                      <input type="range" id="b-px-n" min="1.00" max="2.50" step="0.05" value="1.55" />
+                    </div>
+                  </div>
+                </details>
 
                 <div class="hr"></div>
                 <div class="sub-lbl">Aides, arbitrage et protections</div>
