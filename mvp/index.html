@@ -3,10 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; base-uri 'self'; form-action 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self';" />
+  <meta name="theme-color" content="#10253A" />
   <title>TerraRisk - Simulateur financier et transition agricole</title>
   <meta name="description" content="Simulateur financier agricole : EBE, marge de sécurité, point mort trésorerie, plan de trésorerie 12 mois, assurance récolte MRC, DEP et dossier bancaire." />
   <link rel="icon" type="image/png" href="assets/logo_terrarisk_icone_officiel.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -499,6 +501,53 @@
             </div>
             <div class="fin-strip" id="dep-strip"></div>
             <div id="dep-note" class="notice-stack"></div>
+          </div>
+
+          <!-- Simulateur d'investissement transition (annuité bancaire exacte) -->
+          <div class="card">
+            <div class="card-hd">
+              <h2>Simuler un nouvel investissement (matériel, bâtiment, haies)</h2>
+              <div class="seg" id="inv-dur-seg" role="group" aria-label="Durée d'emprunt">
+                <button type="button" data-dur="5">5 ans</button>
+                <button type="button" data-dur="7" class="active">7 ans</button>
+                <button type="button" data-dur="10">10 ans</button>
+                <button type="button" data-dur="12">12 ans</button>
+              </div>
+            </div>
+            <div class="inv-grid">
+              <div class="sl-group" style="margin:0;">
+                <div class="sl-top"><label for="inv-montant">Montant emprunté</label><span class="sl-val num" id="v-inv-montant">0 €</span></div>
+                <input type="range" id="inv-montant" min="0" max="150000" step="5000" value="0" />
+              </div>
+              <div class="sl-group" style="margin:0;">
+                <div class="sl-top"><label for="inv-taux">Taux bancaire classique</label><span class="sl-val num" id="v-inv-taux">4,1 %</span></div>
+                <input type="range" id="inv-taux" min="2.5" max="6.0" step="0.1" value="4.1" />
+              </div>
+              <label class="lever" id="lc-inv-diff" style="min-height:48px;">
+                <div><strong>Différé capital 24 mois</strong><small>Intérêts seuls en années 1 et 2</small></div>
+                <span class="sw"><input type="checkbox" id="inv-diff" /><span class="sw-track"></span></span>
+              </label>
+            </div>
+            <div class="fin-strip" id="inv-strip" style="margin-top:16px;margin-bottom:0;"></div>
+          </div>
+
+          <!-- Sensibilité rapide EBE & Calendrier annuel -->
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-hd">
+                <h2>Sensibilité directe sur l'EBE</h2>
+                <span class="hd-meta">Impact immédiat sur vos volumes</span>
+              </div>
+              <div class="sens-grid" id="sens-grid"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-hd">
+                <h2>Échéances clés de la campagne</h2>
+                <span class="hd-meta">Repères PAC, MRC et DEP</span>
+              </div>
+              <div class="tbl-wrap" id="cal-tbl"></div>
+            </div>
           </div>
         </section>
 

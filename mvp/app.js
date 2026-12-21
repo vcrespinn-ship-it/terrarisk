@@ -81,6 +81,7 @@ const STATE = {
   radarPrixPlaine: 213,
   radarPrixBocage: 460,
   startCash: 15000,
+  invest: { amount: 0, years: 7, rate: 4.1, differe: false },
   chocPreset: 'base',
   stressPrix: 0,
   stressRdt: 0,
@@ -209,6 +210,35 @@ function calcDep2026(beneficeImposable, nbAssocies) {
   return { plafond, epargneMin, econFiscSoc, bonusAlea, plafondCumule: 150000 * n };
 }
 
+/* ---------- EMPRUNT INVESTISSEMENT (FORMULE ACTUARIELLE EXACTE) ---------- */
+function calcLoanSchedule(amount, ratePct, years, pretVertOn, differe24, phase) {
+  const C = Math.max(0, Number(amount) || 0);
+  const n = Math.max(3, Math.min(15, Math.round(years || 7)));
+  const rStd = Math.max(0.005, (Number(ratePct) || 4.1) / 100);
+  const rAct = pretVertOn ? Math.max(0.005, rStd - (REF.pac.bonifPretPct / 100)) : rStd;
+  if (C <= 0) {
+    return {
+      amount: 0, years: n, rateStd: rStd * 100, rateAct: rAct * 100, differe: !!differe24,
+      annStd: 0, annVertNoDiff: 0, annAn12: 0, annApresDiff: 0, annActive: 0,
+      econPretVertTotal: 0, coutInteretsActive: 0
+    };
+  }
+  const pmt = (cap, r, dur) => cap * r / (1 - Math.pow(1 + r, -dur));
+  const annStd = pmt(C, rStd, n);
+  const annVertNoDiff = pmt(C, rAct, n);
+  const useDiff = !!differe24 && n > 2;
+  const annAn12 = useDiff ? C * rAct : annVertNoDiff;
+  const annApresDiff = useDiff ? pmt(C, rAct, n - 2) : annVertNoDiff;
+  const annActive = (useDiff && phase === 'an1_3') ? annAn12 : annApresDiff;
+  const totalPayActive = useDiff ? (2 * annAn12 + (n - 2) * annApresDiff) : (annVertNoDiff * n);
+  const econPretVertTotal = Math.max(0, (annStd * n) - (annVertNoDiff * n));
+  return {
+    amount: C, years: n, rateStd: rStd * 100, rateAct: rAct * 100, differe: useDiff,
+    annStd, annVertNoDiff, annAn12, annApresDiff, annActive,
+    econPretVertTotal, coutInteretsActive: Math.max(0, totalPayActive - C)
+  };
+}
+
 /* ---------- CALCUL PLAINE (COMPTABILITÉ AGRICOLE COMPLÈTE) ---------- */
 function readPlaineInputs() {
   const prof = STATE.farmProfiles.plaine;
@@ -226,7 +256,8 @@ function readPlaineInputs() {
     lbc: document.getElementById('p-lbc').checked,
     mrc: document.getElementById('p-mrc').checked,
     pret: document.getElementById('p-pret').checked,
-    differe: document.getElementById('p-diff').checked
+    differe: document.getElementById('p-diff').checked,
+    invest: { ...STATE.invest }
   };
 }
 
@@ -320,12 +351,14 @@ function calcPlaine(inp, phase) {
   const produitTotal = caVentes + aidesTotal;
   const ebe = produitTotal - chargesOp - chargesStrCash;
 
-  // Financement Prêt Transition Vert (-0,60 pt) + Option différé capital 24 mois (An 1-2)
+  // Financement Prêt Transition Vert (-0,60 pt) + Option différé capital 24 mois (An 1-2) + Nouvel investissement
   const encoursVert = 150000 * (sau / 160);
   const econPretVert = inp.pret ? encoursVert * (REF.pac.bonifPretPct / 100) : 0;
   const econDiffere = (inp.differe && phase === 'an1_3') ? Math.round(encoursVert * 0.11) : 0;
+  const invCfg = inp.invest || { amount: 0, years: 7, rate: 4.1, differe: false };
+  const invLoan = calcLoanSchedule(invCfg.amount, invCfg.rate, invCfg.years, inp.pret, invCfg.differe, phase);
   const annuitesBrutes = inp.annuites;
-  const annuitesNettes = Math.max(6000, annuitesBrutes - econPretVert - econDiffere);
+  const annuitesNettes = Math.max(6000, annuitesBrutes - econPretVert - econDiffere) + invLoan.annActive;
   const prelevements = inp.prelevements;
 
   const margeSecurite = ebe - annuitesNettes - prelevements;
@@ -367,7 +400,7 @@ function calcPlaine(inp, phase) {
       { nom: 'Prime filière bas-carbone', val: filiere, tag: 'Filière' },
       { nom: 'Label Bas-Carbone sols', val: lbc, tag: 'Carbone' }
     ],
-    dep, resultatCourantEst, encoursVert
+    dep, resultatCourantEst, encoursVert, tBle, tColza, invLoan
   };
 }
 
@@ -390,7 +423,8 @@ function readBocageInputs() {
     lbc: document.getElementById('b-lbc').checked,
     mrc: document.getElementById('b-mrc').checked,
     pret: document.getElementById('b-pret').checked,
-    differe: document.getElementById('b-diff').checked
+    differe: document.getElementById('b-diff').checked,
+    invest: { ...STATE.invest }
   };
 }
 
@@ -478,8 +512,10 @@ function calcBocage(inp, phase) {
   const encoursVert = 150000 * scaleLait;
   const econPretVert = inp.pret ? encoursVert * (REF.pac.bonifPretPct / 100) : 0;
   const econDiffere = (inp.differe && phase === 'an1_3') ? Math.round(encoursVert * 0.11) : 0;
+  const invCfg = inp.invest || { amount: 0, years: 7, rate: 4.1, differe: false };
+  const invLoan = calcLoanSchedule(invCfg.amount, invCfg.rate, invCfg.years, inp.pret, invCfg.differe, phase);
   const annuitesBrutes = inp.annuites;
-  const annuitesNettes = Math.max(6000, annuitesBrutes - econPretVert - econDiffere);
+  const annuitesNettes = Math.max(6000, annuitesBrutes - econPretVert - econDiffere) + invLoan.annActive;
   const prelevements = inp.prelevements;
 
   const margeSecurite = ebe - annuitesNettes - prelevements;
@@ -524,7 +560,10 @@ function calcBocage(inp, phase) {
       { nom: 'Label Bas-Carbone haies', val: lbc, tag: 'Carbone' }
     ],
     autonomieFactor: Math.max(0.55, 1 - 0.45 * intensite),
-    dep, resultatCourantEst, encoursVert
+    dep, resultatCourantEst, encoursVert,
+    sojaRestantT: Math.max(0, sojaBaseT - sojaEviteT),
+    nRestantKg: nBaseKg * (1 - inp.redN / 100),
+    invLoan
   };
 }
 
@@ -1238,6 +1277,78 @@ function renderStress(calc, s0) {
   }
 }
 
+/* ---------- INVESTISSEMENT, SENSIBILITÉ DIRECTE & CALENDRIER ---------- */
+function renderInvestmentAndSensitivity(calc) {
+  const inv = calc.invLoan;
+  const vM = document.getElementById('v-inv-montant');
+  const vT = document.getElementById('v-inv-taux');
+  const lcDiff = document.getElementById('lc-inv-diff');
+  if (vM) vM.textContent = fmtEur(STATE.invest.amount);
+  if (vT) vT.textContent = `${fmtDec(STATE.invest.rate, 1)} %`;
+  if (lcDiff) lcDiff.classList.toggle('is-on', STATE.invest.differe);
+
+  const invStrip = document.getElementById('inv-strip');
+  if (invStrip) {
+    if (inv.amount <= 0) {
+      invStrip.innerHTML = `
+        <div class="fin-box"><span>Nouvelle annuité</span><strong>0 € / an</strong><small>Déplacez le curseur pour tester un projet (semoir, bâtiment, haies)</small></div>
+        <div class="fin-box"><span>Économie Prêt Vert (-0,60 pt)</span><strong>0 €</strong><small>Taux bonifié ${fmtDec(inv.rateAct, 1)} % contre ${fmtDec(inv.rateStd, 1)} %</small></div>
+        <div class="fin-box"><span>Endettement après projet</span><strong class="${calc.tauxEndettement < 50 ? 'ok' : (calc.tauxEndettement <= 65 ? 'warn' : 'neg')}">${fmtDec(calc.tauxEndettement, 1)} %</strong><small>Annuités totales ${fmtEur(calc.annuitesNettes)} / an</small></div>
+      `;
+    } else {
+      const debtCls = calc.tauxEndettement < 50 ? 'ok' : (calc.tauxEndettement <= 65 ? 'warn' : 'neg');
+      const diffTxt = inv.differe
+        ? `An 1-2 intérêts seuls (${fmtEur(inv.annAn12)}), puis ${fmtEur(inv.annApresDiff)}/an`
+        : `Taux actif ${fmtDec(inv.rateAct, 1)} % sur ${inv.years} ans (classique ${fmtEur(inv.annStd)}/an)`;
+      invStrip.innerHTML = `
+        <div class="fin-box"><span>Nouvelle annuité intégrée</span><strong>+${fmtEur(inv.annActive)} / an</strong><small>${diffTxt}</small></div>
+        <div class="fin-box"><span>Économie Prêt Vert (-0,60 pt)</span><strong class="ok">${fmtEur(inv.econPretVertTotal)} sur ${inv.years} ans</strong><small>Coût total intérêts estimé ${fmtEur(inv.coutInteretsActive)}</small></div>
+        <div class="fin-box"><span>Endettement après projet</span><strong class="${debtCls}">${fmtDec(calc.tauxEndettement, 1)} %</strong><small>DSCR base ${fmtDec(calc.dscr, 2)}× (sain sous 50 %)</small></div>
+      `;
+    }
+  }
+
+  const sensEl = document.getElementById('sens-grid');
+  if (sensEl) {
+    const boxes = calc.type === 'plaine' ? [
+      { k: 'Blé tendre +/- 10 €/t', v: Math.round(calc.tBle * 10), s: `Sur ${Math.round(calc.tBle)} t récoltées` },
+      { k: 'Colza +/- 25 €/t', v: Math.round(calc.tColza * 25), s: `Sur ${Math.round(calc.tColza)} t récoltées` },
+      { k: 'Ammonitrate +/- 100 €/t', v: Math.round(calc.nTotal * (100 / 335)), s: `Sur ${fmtInt(calc.nTotal)} kg N/an` },
+      { k: 'Rendement global +/- 5 %', v: Math.round(calc.caVentes * 0.05), s: 'Impact direct sur l\'EBE' }
+    ] : [
+      { k: 'Lait +/- 10 €/1 000 L', v: Math.round(calc.volKL * 10), s: `Sur ${Math.round(calc.volKL)} kL livrés` },
+      { k: 'Soja +/- 50 €/t', v: Math.round(calc.sojaRestantT * 50), s: `Sur ${fmtDec(calc.sojaRestantT)} t restantes` },
+      { k: 'Ammonitrate +/- 100 €/t', v: Math.round(calc.nRestantKg * (100 / 335)), s: `Sur ${fmtInt(calc.nRestantKg)} kg N/an` },
+      { k: 'Volume lait +/- 5 %', v: Math.round(calc.caLait * 0.05), s: 'Impact direct sur l\'EBE' }
+    ];
+    sensEl.innerHTML = boxes.map(b => `
+      <div class="fin-box">
+        <span>${b.k}</span>
+        <strong>+/- ${fmtEur(b.v)}</strong>
+        <small>${b.s}</small>
+      </div>
+    `).join('');
+  }
+
+  const calEl = document.getElementById('cal-tbl');
+  if (calEl) {
+    const rows = calc.type === 'plaine' ? [
+      ['Janvier - Mars', 'Clôture comptable et versement DEP (sous 6 mois)'],
+      ['Février - Avril', 'Avances intrants et souscription assurance MRC'],
+      ['15 mai', 'Déclaration TelePAC (écorégime et légumineuses)'],
+      ['Juin - Juillet', 'Point bas trésorerie (ligne campagne) et moisson'],
+      ['16 oct. et Déc.', 'Acompte PAC 70 % puis solde PAC 30 %, PSE et LBC']
+    ] : [
+      ['Janvier - Mars', 'Clôture comptable et versement DEP (GAEC x' + calc.assoc + ')'],
+      ['Février - Avril', 'Semis méteils protéiques et assurance prairies MRC'],
+      ['15 mai', 'Déclaration TelePAC (herbe, méteils, linéaires haies)'],
+      ['Juillet - Août', 'Suivi stocks fourragers et couverture aliments'],
+      ['16 oct. et Déc.', 'Acompte PAC 70 % puis solde PAC 30 %, PSE Bocage et LBC']
+    ];
+    calEl.innerHTML = `<table><thead><tr><th>Période</th><th>Démarche clé</th></tr></thead><tbody>${rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td></tr>`).join('')}</tbody></table>`;
+  }
+}
+
 /* ---------- PASSEPORT BANQUE A4 (2 PAGES) ---------- */
 function renderPassport(calc, s0, sc, cf) {
   const prof = STATE.farmProfiles[STATE.farm];
@@ -1330,7 +1441,7 @@ function renderPassport(calc, s0, sc, cf) {
       <h3>4. Trésorerie 12 mois, financement vert et protections</h3>
       <div class="fin-strip" style="margin-bottom:0;">
         <div class="fin-box"><span>Creux BFR (${cf.minMonth})</span><strong>${fmtEur(cf.minBal)}</strong><small>Crédit campagne estimé : ${fmtEur(cf.picBfr)}</small></div>
-        <div class="fin-box"><span>Prêt vert (-0,60 pt)</span><strong class="ok">${fmtEur(fin.bonif5y)} sur 5 ans</strong><small>${calc.mrcActif ? `MRC active (net ${fmtEur(calc.mrcNet)}/an)` : 'MRC non activée'}</small></div>
+        <div class="fin-box"><span>Prêt vert (-0,60 pt)</span><strong class="ok">${fmtEur(fin.bonif5y + calc.invLoan.econPretVertTotal)}</strong><small>${calc.invLoan.amount > 0 ? `Inclut projet ${fmtEur(calc.invLoan.amount)} sur ${calc.invLoan.years} ans` : (calc.mrcActif ? `MRC active (net ${fmtEur(calc.mrcNet)}/an)` : 'MRC non activée')}</small></div>
         <div class="fin-box"><span>Plafond DEP annuel</span><strong>${fmtEur(calc.dep.plafond)}</strong><small>Économie fiscale/MSA est. ${fmtEur(calc.dep.econFiscSoc)}</small></div>
       </div>
     </div>
@@ -1489,6 +1600,7 @@ function recalcAll() {
   renderMarketChart(calc);
   renderRadarAndAlerts(calc, cf);
   renderStress(calc, s0);
+  renderInvestmentAndSensitivity(calc);
   renderPassport(calc, s0, sc, cf);
   paintSliders();
   if (STATE.isCustomized) saveLocalState();
@@ -1812,8 +1924,13 @@ function resetFarmDefaults(msg = 'Cas type Calvados restauré.') {
     bocage: { ...DEFAULT_PROFILES.bocage }
   };
   STATE.startCash = 15000;
+  STATE.invest = { amount: 0, years: 7, rate: 4.1, differe: false };
   STATE.isCustomized = false;
   document.getElementById('t-start').value = 15000;
+  document.getElementById('inv-montant').value = 0;
+  document.getElementById('inv-taux').value = 4.1;
+  document.getElementById('inv-diff').checked = false;
+  document.querySelectorAll('#inv-dur-seg button').forEach(b => b.classList.toggle('active', Number(b.dataset.dur) === 7));
   document.getElementById('p-sau').value = 160;
   document.getElementById('b-sau').value = 120;
   document.getElementById('b-lait').value = 680;
@@ -1966,6 +2083,28 @@ window.addEventListener('DOMContentLoaded', () => {
     if (STATE.lastCalc) renderStress(STATE.lastCalc, getS0Calc(STATE.lastCalc));
   };
   ['st-prix', 'st-rdt', 'st-intr'].forEach(id => document.getElementById(id).addEventListener('input', onSt));
+
+  document.getElementById('inv-montant').addEventListener('input', e => {
+    STATE.invest.amount = clampNum(e.target.value, 0, 150000, 0);
+    recalcAll();
+  });
+  document.getElementById('inv-taux').addEventListener('input', e => {
+    STATE.invest.rate = clampNum(e.target.value, 2.5, 6.0, 4.1);
+    recalcAll();
+  });
+  document.getElementById('inv-diff').addEventListener('change', e => {
+    STATE.invest.differe = !!e.target.checked;
+    recalcAll();
+  });
+  document.querySelectorAll('#inv-dur-seg button').forEach(b => b.addEventListener('click', () => {
+    STATE.invest.years = clampNum(b.dataset.dur, 5, 12, 7);
+    document.querySelectorAll('#inv-dur-seg button').forEach(x => x.classList.toggle('active', Number(x.dataset.dur) === STATE.invest.years));
+    recalcAll();
+  }));
+
+  if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 
   const params = new URLSearchParams(window.location.search);
   const f = params.get('farm');

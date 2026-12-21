@@ -304,6 +304,14 @@
 
         <h3>Déduction pour Épargne de Précaution (DEP)</h3>
         <p>Le plafond annuel suit le barème légal par tranches de bénéfice imposable (100 % jusqu'à 33 234 €, 30 % jusqu'à 61 544 €, 20 % jusqu'à 92 317 €, 10 % jusqu'à 123 088 €, plafond maximal 50 959 € par associé, multiplié par le nombre d'associés jusqu'à 4 en GAEC ou EARL). L'épargne minimale obligatoire est de 50 % du montant déduit, l'économie immédiate d'impôt sur le revenu et de cotisations MSA est estimée prudemment à 35 %, et l'exonération de 30 % en cas de reprise suite à un aléa est calculée séparément.</p>
+
+        <h3>Simulateur d'investissement et sensibilités directes sur l'EBE</h3>
+        <p>Lorsqu'un nouvel investissement est testé (matériel, bâtiment ou plantation de haies), l'annuité bancaire constante est calculée par la formule actuarielle standard, avec bonification de 0,60 point lorsque le Prêt Transition Vert est actif. Avec l'option différé de capital sur 24 mois, seules les charges d'intérêts sont payées en années 1 et 2, puis le capital est amorti sur la durée restante.</p>
+        <div class="formula">
+          Annuité constante = C × r / (1 - (1 + r)^(-n))<br />
+          Avec différé 24 mois = C × r en années 1-2, puis C × r / (1 - (1 + r)^(-(n - 2)))
+        </div>
+        <p>Les sensibilités directes sur l'EBE mesurent l'effet immédiat d'une variation unitaire de prix ou de rendement sur les tonnages, volumes de lait, achats d'azote (conversion ammonitrate 33,5 % à 335 kg N par tonne) et achats résiduels de soja de la ferme simulée.</p>
       </section>
 
       <section class="block" id="cas-types">
