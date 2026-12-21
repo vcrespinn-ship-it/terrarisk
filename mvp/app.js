@@ -81,6 +81,7 @@ const STATE = {
   radarPrixPlaine: 213,
   radarPrixBocage: 460,
   startCash: 15000,
+  pacDelay: false,
   invest: { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0, sharePct: 100 },
   fiscMode: 'std',
   snapshot: null,
@@ -672,7 +673,7 @@ function calcBocage(inp, phase) {
 }
 
 /* ---------- PLAN DE TRÉSORERIE MENSUEL 12 MOIS (BFR & DÉCALAGE PAC) ---------- */
-function computeMonthlyCashflow(calc, couvPct, startCash) {
+function computeMonthlyCashflow(calc, couvPct, startCash, pacDelay = false) {
   const months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc'];
   const norm = arr => {
     const s = arr.reduce((a, b) => a + b, 0);
@@ -694,12 +695,17 @@ function computeMonthlyCashflow(calc, couvPct, startCash) {
   }
 
   // PAC (DPB + Redistributif + Eco + Lég) : 70 % acompte Octobre, 30 % solde Décembre
-  const wPac = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.70, 0, 0.30];
-  // PSE + Primes filière + LBC : 30 % Février, 70 % Décembre
-  const wEnvExtra = [0, 0.30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.70];
+  // En cas de retard (+2 mois) : acompte 70 % glisse d'Octobre à Décembre, solde 30 % et 70 % PSE/LBC reportés en N+1 (créance à recevoir)
+  const wPac = pacDelay
+    ? [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.70]
+    : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.70, 0, 0.30];
+  const wEnvExtra = pacDelay
+    ? [0, 0.30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    : [0, 0.30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.70];
 
   const pacBase = calc.aidesSocle + calc.aidesPacEnv;
   const envExtra = calc.aidesEnv - calc.aidesPacEnv;
+  const pacDeferred = pacDelay ? (pacBase * 0.30 + envExtra * 0.70) : 0;
 
   let bal = startCash;
   let minBal = startCash, minMonth = months[0], agios = 0, sumNet = 0;
@@ -715,7 +721,7 @@ function computeMonthlyCashflow(calc, couvPct, startCash) {
   });
 
   const picBfr = Math.max(0, Math.ceil(Math.abs(Math.min(0, minBal)) / 1000) * 1000);
-  return { rows, startCash, minBal, minMonth, picBfr, agios: Math.round(agios), endBal: bal, diffCheck: sumNet - calc.margeSecurite };
+  return { rows, startCash, minBal, minMonth, picBfr, agios: Math.round(agios), endBal: bal, pacDeferred, diffCheck: (sumNet + pacDeferred) - calc.margeSecurite };
 }
 
 /* ---------- STRESS-TESTS (AVEC INDEMNISATION MRC) & SCORE ---------- */
@@ -995,8 +1001,8 @@ function renderTrajectoryChart(calc) {
 
 /* ---------- PLAN DE TRÉSORERIE MENSUEL 12 MOIS SVG ---------- */
 function renderCashflowChart(calc, s0) {
-  const cf = computeMonthlyCashflow(calc, STATE.radarCouv, STATE.startCash);
-  const cf0 = computeMonthlyCashflow(s0, 0, STATE.startCash);
+  const cf = computeMonthlyCashflow(calc, STATE.radarCouv, STATE.startCash, STATE.pacDelay);
+  const cf0 = computeMonthlyCashflow(s0, 0, STATE.startCash, STATE.pacDelay);
   STATE.lastCash = cf;
 
   const strip = document.getElementById('cash-strip');
@@ -1016,7 +1022,7 @@ function renderCashflowChart(calc, s0) {
       <div class="fin-box">
         <span>Agios estimés (5,5 % CT)</span>
         <strong>${fmtEur(cf.agios)} / an</strong>
-        <small>Solde fin d'année : ${fmtEur(cf.endBal)}</small>
+        <small>${cf.pacDeferred > 0 ? `Solde déc. : ${fmtEur(cf.endBal)} (+${fmtEur(cf.pacDeferred)} reportés N+1)` : `Solde fin d'année : ${fmtEur(cf.endBal)}`}</small>
       </div>
     `;
   }
@@ -1828,10 +1834,10 @@ function recalcAll() {
       const dPm = calc.pmApres - sp.pmApres;
       snapBar.innerHTML = noticeHtml(dMs >= 0 ? 'ok' : 'warn',
         `<strong>Écart par rapport à votre scénario épinglé (${escHtml(sp.label)}) :</strong> EBE <strong>${fmtSigned(dEbe)}</strong>, disponible <strong>${fmtSigned(dMs)}</strong>, point mort <strong>${dPm > 0 ? '+' : ''}${fmtDec(dPm)} ${calc.unitePM}</strong>.`);
-      if (btnSnap) btnSnap.textContent = 'Effacer comparaison';
+      if (btnSnap) btnSnap.textContent = 'Effacer';
     } else {
       snapBar.innerHTML = '';
-      if (btnSnap) btnSnap.textContent = 'Épingler pour comparer';
+      if (btnSnap) btnSnap.textContent = 'Épingler';
     }
   }
 
@@ -2436,6 +2442,31 @@ function handleFileImport(file) {
   reader.readAsText(file, 'utf-8');
 }
 
+function downloadTelepacTemplate() {
+  const rows = STATE.farm === 'plaine' ? [
+    'Ilot;Culture;Surface_ha',
+    '1;Blé tendre hiver;68,5',
+    '2;Colza hiver;32,0',
+    '3;Orge hiver;27,5',
+    '4;Maïs grain;16,0',
+    '5;Pois protéagineux;16,0'
+  ] : [
+    'Ilot;Culture;Surface_ha',
+    '1;Prairie permanente;60,0',
+    '2;Maïs ensilage;28,0',
+    '3;Céréales paille blé;14,0',
+    '4;Méteil protéique trèfle;18,0',
+    'H1;Linéaire haies bocagères km;8,0'
+  ];
+  const csv = '\uFEFF' + rows.join('\r\n');
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+  a.href = url;
+  a.download = `Modele_TelePAC_TerraRisk_${STATE.farm}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function loadTelepacDemo() {
   if (STATE.farm === 'plaine') {
     const sampleCsv = [
@@ -2497,11 +2528,14 @@ function resetFarmDefaults(msg = 'Cas type Calvados restauré.') {
     bocage: { ...DEFAULT_PROFILES.bocage }
   };
   STATE.startCash = 15000;
+  STATE.pacDelay = false;
   STATE.invest = { amount: 0, years: 7, rate: 4.1, differe: false, subvPct: 0, sharePct: 100 };
   STATE.fiscMode = 'std';
   STATE.snapshot = null;
   STATE.isCustomized = false;
   document.getElementById('t-start').value = 15000;
+  const tDelEl = document.getElementById('t-delay');
+  if (tDelEl) tDelEl.checked = false;
   document.getElementById('inv-montant').value = 0;
   document.getElementById('inv-taux').value = 4.1;
   document.getElementById('inv-diff').checked = false;
@@ -2555,6 +2589,8 @@ window.addEventListener('DOMContentLoaded', () => {
   const fileInp = document.getElementById('file-import');
   document.getElementById('btn-import').addEventListener('click', () => fileInp.click());
   fileInp.addEventListener('change', e => { if (e.target.files[0]) handleFileImport(e.target.files[0]); e.target.value = ''; });
+  const btnTpl = document.getElementById('btn-telepac-tpl');
+  if (btnTpl) btnTpl.addEventListener('click', downloadTelepacTemplate);
   document.getElementById('btn-telepac-demo').addEventListener('click', loadTelepacDemo);
   document.getElementById('btn-snap').addEventListener('click', () => {
     if (STATE.snapshot && STATE.snapshot.farm === STATE.farm) {
@@ -2674,6 +2710,13 @@ window.addEventListener('DOMContentLoaded', () => {
     STATE.startCash = clampNum(e.target.value, 0, 60000, 15000);
     recalcAll();
   });
+  const tDelay = document.getElementById('t-delay');
+  if (tDelay) {
+    tDelay.addEventListener('change', e => {
+      STATE.pacDelay = !!e.target.checked;
+      recalcAll();
+    });
+  }
 
   const markCustom = () => {
     STATE.preset = 'custom';

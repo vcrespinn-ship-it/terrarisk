@@ -1136,21 +1136,38 @@ th.r, td.r { text-align: right; font-variant-numeric: tabular-nums; white-space:
   .wf-scroll svg { min-width: 480px; }
 }
 
-/* ==================== PRINT (PASSEPORT 2 PAGES A4) ==================== */
+/* ==================== PRINT (PASSEPORT 2 PAGES A4 EXACTES) ==================== */
 @media print {
-  @page { size: A4; margin: 13mm; }
-  body { background: #FFFFFF !important; font-size: 9pt; }
+  @page { size: A4; margin: 10mm 11mm; }
+  body { background: #FFFFFF !important; font-size: 9pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .sidebar, .sidebar-overlay, .topbar, .mobile-bar, .prov-bar, .pp-bar, .bottom-nav,
   .view:not(#view-passport), .legal-dialog { display: none !important; }
   .main { margin-left: 0 !important; }
   .content { padding: 0 !important; max-width: none !important; }
   #view-passport { display: block !important; }
   .pp-sheet { border: none !important; box-shadow: none !important; padding: 0 !important; max-width: none !important; overflow: visible !important; }
-  .tbl-wrap { overflow: visible !important; }
-  .page-break { page-break-before: always; break-before: page; padding-top: 4mm; }
-  .kpi-strip { grid-template-columns: repeat(4, 1fr) !important; }
-  .kpi-cell { border-bottom: none !important; border-right: 1px solid #D9D8D2 !important; }
+  .pp-head { flex-direction: row !important; justify-content: space-between !important; align-items: center !important; padding-bottom: 8px !important; margin-bottom: 10px !important; }
+  .pp-head img { height: 38px !important; }
+  .pp-title { text-align: right !important; }
+  .pp-title h2 { font-size: 1.08rem !important; }
+  .pp-title p { font-size: 0.78rem !important; margin-top: 2px !important; }
+  .pp-verdict { padding: 8px 12px !important; margin-bottom: 10px !important; gap: 8px !important; }
+  .pp-verdict-left strong { font-size: 0.88rem !important; }
+  .pp-verdict-left span, .pp-verdict-scores { font-size: 0.77rem !important; }
+  .kpi-strip { grid-template-columns: repeat(4, 1fr) !important; margin-bottom: 10px !important; }
+  .kpi-cell { padding: 8px 10px !important; border-bottom: none !important; border-right: 1px solid #D9D8D2 !important; }
   .kpi-cell:last-child { border-right: none !important; }
-  .grid-2 { grid-template-columns: 1fr 1fr !important; gap: 14px !important; }
+  .kpi-k { font-size: 0.72rem !important; margin-bottom: 2px !important; }
+  .kpi-v { font-size: 1.15rem !important; }
+  .kpi-s { font-size: 0.71rem !important; margin-top: 2px !important; }
+  .pp-sec { margin-top: 12px !important; }
+  .pp-sec h3 { font-size: 0.77rem !important; margin-bottom: 6px !important; padding-bottom: 4px !important; }
+  .pp-sheet th, .pp-sheet td { padding: 4.5px 7px !important; font-size: 0.79rem !important; line-height: 1.28 !important; }
+  .pp-sheet .notice-stack { gap: 5px !important; margin-top: 7px !important; }
+  .pp-sheet .notice { padding: 6px 10px !important; font-size: 0.76rem !important; line-height: 1.32 !important; }
+  .tbl-wrap { overflow: visible !important; }
+  .page-break { page-break-before: always; break-before: page; padding-top: 2mm; }
+  .grid-2 { grid-template-columns: 1fr 1fr !important; gap: 12px !important; }
   .fin-strip { grid-template-columns: repeat(3, 1fr) !important; gap: 8px !important; }
+  .pp-legal { margin-top: 16px !important; padding-top: 8px !important; font-size: 0.74rem !important; }
 }

@@ -265,8 +265,9 @@
               <div class="sim-tools">
                 <input type="file" id="file-import" accept=".csv,.json" hidden />
                 <button type="button" class="btn-chip" id="btn-import">Importer CSV / JSON</button>
-                <button type="button" class="btn-chip" id="btn-telepac-demo">Exemple CSV TelePAC</button>
-                <button type="button" class="btn-chip" id="btn-snap">Épingler pour comparer</button>
+                <button type="button" class="btn-chip" id="btn-telepac-tpl" title="Télécharger un modèle CSV TelePAC prêt à remplir sous Excel">Modèle CSV</button>
+                <button type="button" class="btn-chip" id="btn-telepac-demo">Exemple TelePAC</button>
+                <button type="button" class="btn-chip" id="btn-snap">Épingler</button>
                 <button type="button" class="btn-chip muted" id="btn-reset">Réinitialiser</button>
               </div>
               <div id="import-feedback" aria-live="polite"></div>
@@ -453,6 +454,10 @@
                 <label for="t-start">Solde au 1er janvier</label>
                 <span class="sl-val num" id="v-t-start">15 000 €</span>
                 <input type="range" id="t-start" min="0" max="60000" step="5000" value="15000" style="width:120px;" />
+                <label class="btn-chip" id="lbl-t-delay" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;" title="Décaler les versements PAC et PSE de 2 mois pour tester la résistance de la trésorerie">
+                  <input type="checkbox" id="t-delay" style="margin:0;accent-color:var(--brand);" />
+                  <span>Retard PAC +2 mois</span>
+                </label>
                 <button type="button" class="btn-chip" id="btn-csv-excel" title="Télécharger le plan de trésorerie 12 mois au format Excel">Export Excel (.csv)</button>
               </div>
             </div>
