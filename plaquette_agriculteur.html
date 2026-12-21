@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; base-uri 'self';" />
-  <title>Plaquette Agriculteur A4 — TerraRisk</title>
+  <title>Plaquette Agriculteur A4 - TerraRisk</title>
   <link rel="icon" type="image/png" href="assets/logo_terrarisk_icone_officiel.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,8 +25,6 @@
       --brand-soft: #EEF3F7;
       --brand-border: #C5D4E2;
       --ok: #0F5132;
-      --ok-bg: #EAF5EE;
-      --ok-border: #B6DCC5;
       --warn: #8A3E05;
       --warn-bg: #FCF3E3;
       --warn-border: #E8C68D;
@@ -34,13 +32,7 @@
       --font-body: "Source Sans 3", system-ui, -apple-system, sans-serif;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--bg-page);
-      font-family: var(--font-body);
-      color: var(--ink);
-      -webkit-font-smoothing: antialiased;
-    }
+    body { margin: 0; background: var(--bg-page); font-family: var(--font-body); color: var(--ink); -webkit-font-smoothing: antialiased; }
     .bar {
       background: var(--surface);
       border-bottom: 1px solid var(--border);
@@ -55,182 +47,75 @@
     .bar a { color: var(--brand); font-weight: 700; text-decoration: none; }
     .bar a:hover { text-decoration: underline; }
     .bar button {
-      background: var(--brand);
-      color: #FFFFFF;
-      border: none;
-      min-height: 40px;
-      padding: 8px 16px;
-      border-radius: 6px;
-      font-weight: 600;
-      cursor: pointer;
-      font-size: 0.88rem;
-      font-family: inherit;
+      background: var(--brand); color: #FFFFFF; border: none; min-height: 40px;
+      padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.88rem; font-family: inherit;
     }
     .bar button:hover { background: #0A1928; }
 
     .sheet {
-      width: 210mm;
-      height: 297mm;
-      margin: 16px auto;
-      background: var(--surface);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
+      width: 210mm; height: 297mm; margin: 16px auto; background: var(--surface);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12); display: flex; flex-direction: column; overflow: hidden;
     }
-
     .head {
-      padding: 10mm 14mm 8mm;
-      border-bottom: 1.5px solid var(--brand);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10mm;
+      padding: 10mm 14mm 8mm; border-bottom: 1.5px solid var(--brand);
+      display: flex; justify-content: space-between; align-items: center; gap: 10mm;
     }
-    .head h1 {
-      margin: 0 0 2mm;
-      font-family: var(--font-display);
-      font-size: 19pt;
-      line-height: 1.1;
-      letter-spacing: -0.025em;
-      color: var(--ink);
-    }
-    .head p {
-      margin: 0;
-      font-size: 9.5pt;
-      color: var(--ink-2);
-      line-height: 1.38;
-    }
-    .head img { height: 16mm; object-fit: contain; flex-shrink: 0; }
+    .head h1 { margin: 0 0 2mm; font-family: var(--font-display); font-size: 19pt; line-height: 1.1; letter-spacing: -0.025em; color: var(--ink); }
+    .head p { margin: 0; font-size: 9.5pt; color: var(--ink-2); line-height: 1.38; }
+    .head img { height: 17mm; object-fit: contain; flex-shrink: 0; }
 
     .photo-strip {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      height: 28mm;
-      flex-shrink: 0;
-      overflow: hidden;
-      border-bottom: 1px solid var(--border);
+      display: grid; grid-template-columns: 1fr 1fr; height: 28mm; flex-shrink: 0;
+      overflow: hidden; border-bottom: 1px solid var(--border);
     }
     .photo-strip img { width: 100%; height: 28mm; object-fit: cover; display: block; }
     .photo-strip img:first-child { border-right: 1px solid #FFFFFF; }
 
-    .body {
-      padding: 6.5mm 14mm 6mm;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 4.5mm;
-    }
+    .body { padding: 6.5mm 14mm 6mm; flex: 1; display: flex; flex-direction: column; gap: 4.5mm; }
     .constat {
-      background: var(--warn-bg);
-      border: 1px solid var(--warn-border);
-      padding: 3.2mm 4.5mm;
-      border-radius: 6px;
-      font-size: 9.2pt;
-      color: var(--ink);
-      line-height: 1.4;
+      background: var(--warn-bg); border: 1px solid var(--warn-border);
+      padding: 3.2mm 4.5mm; border-radius: 6px; font-size: 9.2pt; color: var(--ink); line-height: 1.4;
     }
     .constat strong { color: var(--warn); }
 
     h2 {
-      margin: 0 0 2.5mm;
-      font-family: var(--font-display);
-      font-size: 11.5pt;
-      font-weight: 700;
-      color: var(--brand);
-      padding-bottom: 1.2mm;
-      border-bottom: 1px solid var(--border);
+      margin: 0 0 2.5mm; font-family: var(--font-display); font-size: 11.5pt; font-weight: 700;
+      color: var(--brand); padding-bottom: 1.2mm; border-bottom: 1px solid var(--border);
     }
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3.5mm; }
-    .box {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 3.5mm 4mm;
-      background: var(--surface);
-    }
-    .box h3 {
-      margin: 0 0 1.4mm;
-      font-family: var(--font-display);
-      font-size: 10pt;
-      color: var(--ink);
-      letter-spacing: -0.01em;
-    }
+    .box { border: 1px solid var(--border); border-radius: 8px; padding: 3.5mm 4mm; background: var(--surface); }
+    .box h3 { margin: 0 0 1.4mm; font-family: var(--font-display); font-size: 10pt; color: var(--ink); letter-spacing: -0.01em; }
     .box p { margin: 0; font-size: 9.1pt; color: var(--ink-2); line-height: 1.38; }
 
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
-    .case {
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      padding: 3.8mm 4.5mm;
-      background: var(--canvas);
-    }
-    .case h3 {
-      margin: 0 0 1.8mm;
-      font-family: var(--font-display);
-      font-size: 10.2pt;
-      color: var(--brand);
-    }
-    .case ul {
-      margin: 0;
-      padding-left: 4mm;
-      font-size: 9.1pt;
-      color: var(--ink-2);
-      line-height: 1.38;
-    }
+    .case { border: 1px solid var(--border-strong); border-radius: 8px; padding: 3.8mm 4.5mm; background: var(--canvas); }
+    .case h3 { margin: 0 0 1.8mm; font-family: var(--font-display); font-size: 10.2pt; color: var(--brand); }
+    .case ul { margin: 0; padding-left: 4mm; font-size: 9.1pt; color: var(--ink-2); line-height: 1.38; }
     .case li { margin-bottom: 1mm; }
     .case strong { color: var(--ink); }
     .ok-num { color: var(--ok); font-weight: 700; font-variant-numeric: tabular-nums; }
 
     .offer {
-      border: 1.5px solid var(--brand);
-      border-radius: 8px;
-      padding: 3.8mm 5.2mm;
-      background: var(--brand-soft);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 4.5mm;
+      border: 1.5px solid var(--brand); border-radius: 8px; padding: 3.8mm 5.2mm; background: var(--brand-soft);
+      display: flex; justify-content: space-between; align-items: center; gap: 4.5mm;
     }
-    .offer strong.t {
-      display: block;
-      font-family: var(--font-display);
-      font-size: 10.6pt;
-      color: var(--ink);
-      margin-bottom: 1mm;
-    }
+    .offer strong.t { display: block; font-family: var(--font-display); font-size: 10.6pt; color: var(--ink); margin-bottom: 1mm; }
     .offer p { margin: 0; font-size: 9.1pt; color: var(--ink-2); line-height: 1.38; }
     .offer-right { display: flex; align-items: center; gap: 4mm; flex-shrink: 0; }
     .px { text-align: right; font-variant-numeric: tabular-nums; }
     .px strong { display: block; font-size: 16.5pt; color: var(--brand); line-height: 1; }
     .px span { font-size: 9pt; color: var(--ink-3); }
-    .offer img {
-      width: 17mm;
-      height: 17mm;
-      background: #FFFFFF;
-      padding: 1mm;
-      border-radius: 6px;
-      border: 1px solid var(--brand-border);
-    }
+    .offer img { width: 17mm; height: 17mm; background: #FFFFFF; padding: 1mm; border-radius: 6px; border: 1px solid var(--brand-border); }
 
     .trust {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 3.5mm;
-      border-top: 1px solid var(--border);
-      padding-top: 3mm;
-      font-size: 9pt;
-      color: var(--ink-2);
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 3.5mm;
+      border-top: 1px solid var(--border); padding-top: 3mm; font-size: 9pt; color: var(--ink-2);
     }
     .trust strong { display: block; color: var(--ink); margin-bottom: 0.4mm; }
 
     .foot {
-      background: var(--panel);
-      border-top: 1px solid var(--border);
-      padding: 3.2mm 14mm;
-      display: flex;
-      justify-content: space-between;
-      font-size: 9pt;
-      color: var(--ink-3);
+      background: var(--panel); border-top: 1px solid var(--border); padding: 3.2mm 14mm;
+      display: flex; justify-content: space-between; font-size: 9pt; color: var(--ink-3);
     }
     .foot strong { color: var(--ink); }
 
@@ -244,15 +129,15 @@
 <body>
   <div class="bar">
     <a href="./">← Retour au site</a>
-    <span>Plaquette Agriculteur (Format A4 · 1 page)</span>
+    <span>Plaquette Agriculteur (Format A4, 1 page)</span>
     <button type="button" data-print>Exporter en PDF / Imprimer</button>
   </div>
 
   <div class="sheet">
     <div class="head">
       <div>
-        <h1>Sécurisez vos marges.<br />Financez la transition dès l'an 1.</h1>
-        <p>Calvados (Plaine de Caen &amp; Bocage) · Coûts de production, aides arbitrées, paliers coopératives et dossier bancaire dans un seul outil.</p>
+        <h1>Pilotez votre trésorerie.<br />Financez la transition dès la première année.</h1>
+        <p>Plaine de Caen et Bocage Virois. EBE, point mort exact, trésorerie 12 mois, aides arbitrées et dossier bancaire dans un seul outil.</p>
       </div>
       <img src="assets/logo_terrarisk_officiel.png" alt="TerraRisk" />
     </div>
@@ -264,46 +149,46 @@
 
     <div class="body">
       <div class="constat">
-        <strong>Constat terrain :</strong> engrais azotés sous tension (MACF 2026 à ~560 €/t), cours céréaliers volatils, effet ciseaux lait / soja. La transition bloque sur le trou de trésorerie des trois premières années, alors que 28 000 à 31 000 €/an d'aides et primes sont mobilisables sans double comptage.
+        <strong>Sur le terrain,</strong> l'engrais azoté reste élevé autour de 560 €/t, les cours fluctuent et les avances aux cultures creusent la trésorerie avant l'acompte PAC d'octobre. La transition bloque souvent faute de visibilité sur l'EBE réel et sur les aides cumulables.
       </div>
 
       <div>
         <h2>Trois fonctions conçues pour la cabine et le rendez-vous banque</h2>
         <div class="grid-3">
           <div class="box">
-            <h3>1. Point mort réel</h3>
-            <p>Croise vos coûts avec les aides éligibles (Éco-régime, légumineuses 122 €/ha, PSE AESN, LBC, primes filières) avec arbitrage anti-double-comptage.</p>
+            <h3>1. Compte de résultat et point mort</h3>
+            <p>Intègre ventes, DPB, redistributif, aides arbitrées sans double comptage, annuités et prélèvements privés pour donner le prix exact d'équilibre.</p>
           </div>
           <div class="box">
-            <h3>2. Seuils coopératives</h3>
-            <p>Dès que le cours net ferme dépasse votre seuil de rentabilité, TerraRisk propose une tranche simple de 20 % sur contrat physique coopérative.</p>
+            <h3>2. Trésorerie 12 mois, MRC et DEP</h3>
+            <p>Visualise le creux d'avances aux cultures avant moisson, teste l'effet d'une assurance MRC (subventionnée à 70 %) et calcule votre plafond DEP.</p>
           </div>
           <div class="box">
             <h3>3. Passeport Banque A4</h3>
-            <p>Exporte un dossier 2 pages PDF avec 4 stress-tests bancaires (DSCR) et bilan CO₂ pour négocier sereinement un prêt vert.</p>
+            <p>Exporte en 1 clic une synthèse 2 pages avec 4 stress-tests DSCR après prélèvements privés pour négocier sereinement un prêt vert.</p>
           </div>
         </div>
       </div>
 
       <div>
-        <h2>Cas types modélisés dans le Calvados (dès les Années 1–3)</h2>
+        <h2>Cas types Calvados en comptabilité complète (Années 1-3)</h2>
         <div class="grid-2">
           <div class="case">
-            <h3>Plaine de Caen (160 ha · Grandes cultures)</h3>
+            <h3>Plaine de Caen (160 ha, 1 associé)</h3>
             <ul>
-              <li>Trou brut comblé : -8 014 € → <span class="ok-num">+22 703 €</span> net/an en An 1–3 (+38 077 € en An 4+).</li>
-              <li><strong>30 717 €/an</strong> d'aides &amp; primes arbitrées (Scope 3 séparé du LBC sols).</li>
-              <li>Point mort blé abaissé de 195,7 € à <strong>180,7 €/t</strong> (puis 169,4 €/t).</li>
-              <li><strong>0 défaut bancaire</strong> en double crise (DSCR <span class="ok-num">1,08×</span>) · -38 % azote · 161,7 tCO₂eq/an.</li>
+              <li>EBE porté de 101 418 € à <span class="ok-num">108 136 €</span> en An 1-3 (puis 122 661 € en An 4+).</li>
+              <li>Marge de sécurité après annuités et prélèvements de <span class="ok-num">+23 036 €/an</span> (+37 561 € en An 4+).</li>
+              <li>Point mort blé ramené de 193,5 € à <strong>185,4 €/t</strong> (puis 174,8 €/t).</li>
+              <li>Choc intrants (+35 %) couvert (DSCR <span class="ok-num">1,31×</span>), -38 % azote et 161,5 tCO₂eq/an.</li>
             </ul>
           </div>
           <div class="case">
-            <h3>Bocage Virois (110 ha · 80 VL · 8 km haies)</h3>
+            <h3>Bocage Virois (120 ha, 80 VL, GAEC 2 associés)</h3>
             <ul>
-              <li>Trou brut comblé : -13 240 € → <span class="ok-num">+15 234 €</span> net/an en An 1–3 (+34 050 € en An 4+).</li>
-              <li><strong>28 474 €/an</strong> mobilisés (PSE Bocage 70 €/ha retenu + LBC Haies SYMBIOSE séparé).</li>
-              <li>Point mort lait abaissé de 470,1 € à <strong>452,1 €/1 000 L</strong> (puis 425,4 €).</li>
-              <li>Choc intrants au vert (DSCR <span class="ok-num">1,38×</span>) · -29 t soja/an · 167,4 tCO₂eq/an.</li>
+              <li>EBE porté de 121 666 € à <span class="ok-num">135 061 €</span> en An 1-3 (puis 151 564 € en An 4+).</li>
+              <li>Marge de sécurité après annuités et prélèvements de <span class="ok-num">+35 961 €/an</span> (+52 464 € en An 4+).</li>
+              <li>Point mort lait ramené de 428,1 € à <strong>404,9 €/1 000 L</strong> (puis 382,1 €).</li>
+              <li>Choc intrants couvert (DSCR <span class="ok-num">1,39×</span>), -28,8 t soja/an et 169,6 tCO₂eq/an.</li>
             </ul>
           </div>
         </div>
@@ -311,25 +196,25 @@
 
       <div class="offer">
         <div>
-          <strong class="t">Offre Pro Exploitation — Amortie dès +4 €/ha ou +0,92 €/1 000 L</strong>
-          <p><strong>Pilote Calvados 2027 : accès gratuit 6 mois</strong> pour les 25 premières exploitations.<br />Scannez le QR code ci-contre pour simuler votre ferme directement, sans compte.</p>
+          <strong class="t">Offre Pro Exploitation (amortie dès +4 €/ha ou +0,95 €/1 000 L)</strong>
+          <p><strong>Pilote Calvados 2027, accès gratuit 6 mois</strong> pour les 25 premières exploitations.<br />Scannez le QR code pour tester le simulateur avec vos propres chiffres, sans compte.</p>
         </div>
         <div class="offer-right">
-          <div class="px"><strong>59 €</strong><span>HT/mois · 649 €/an</span></div>
+          <div class="px"><strong>59 €</strong><span>HT/mois (649 €/an)</span></div>
           <img src="assets/qr_terrarisk_mvp.png" alt="QR Code Simulateur TerraRisk" />
         </div>
       </div>
 
       <div class="trust">
-        <div><strong>Propriété des données</strong>Aligné RGPD &amp; Charte Data-Agri (FNSEA/JA).</div>
-        <div><strong>Partage 100 % volontaire</strong>Export PDF opt-in vers votre banque.</div>
-        <div><strong>OAD indépendant</strong>Hors champ AMF / MIFID II / ORIAS.</div>
+        <div><strong>Données 100 % locales</strong>Vos chiffres restent sur votre appareil.</div>
+        <div><strong>Partage volontaire</strong>Export PDF ou JSON uniquement à votre initiative.</div>
+        <div><strong>Outil indépendant</strong>Hors conseil financier réglementé et hors courtage.</div>
       </div>
     </div>
 
     <div class="foot">
-      <span><strong>TerraRisk</strong> · Projet porté à l'ESA d'Angers · Pilote Calvados (14)</span>
-      <span>Démo : <strong>vcrespinn-ship-it.github.io/terrarisk/mvp/</strong></span>
+      <span><strong>TerraRisk</strong>, pilote Calvados (14)</span>
+      <span>Simulateur en ligne sur <strong>vcrespinn-ship-it.github.io/terrarisk/mvp/</strong></span>
     </div>
   </div>
   <script src="print.js"></script>

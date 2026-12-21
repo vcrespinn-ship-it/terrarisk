@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TerraRisk v4 — Application SaaS OAD (Daylight Institutional Precision)
+   TerraRisk v5 - Application SaaS OAD (Daylight Institutional Precision)
    Conçu pour plein soleil / cabine (WCAG AA/AAA, >=44px tactile) & bureau banque
    ========================================================================== */
 
@@ -385,6 +385,8 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   border-radius: 7px;
   gap: 2px;
   border: 1px solid var(--border);
+  max-width: 100%;
+  flex-wrap: wrap;
 }
 .seg button {
   border: 1px solid transparent;
@@ -489,6 +491,7 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   color: var(--ink);
 }
 .kpi-v.ok { color: var(--ok); }
+.kpi-v.warn { color: var(--warn); }
 .kpi-v.neg { color: var(--danger); }
 .kpi-s { font-size: 0.8125rem; font-weight: 500; color: var(--ink-3); margin-top: 5px; }
 
@@ -565,6 +568,15 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   color: var(--ink);
 }
 .card-hd .hd-meta { font-size: 0.82rem; font-weight: 600; color: var(--ink-3); }
+.inline-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
 
 .grid-main { display: grid; grid-template-columns: 1.24fr 1fr; gap: 18px; align-items: start; }
 .grid-sim { display: grid; grid-template-columns: 368px 1fr; gap: 18px; align-items: start; }
@@ -667,6 +679,7 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 }
 .fin-box strong.ok { color: var(--ok); }
 .fin-box strong.warn { color: var(--warn); }
+.fin-box strong.neg { color: var(--danger); }
 .fin-box small {
   display: block;
   margin-top: 3px;
@@ -879,7 +892,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* ==================== TABLES ==================== */
-.tbl-wrap { overflow-x: auto; }
+.tbl-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 th {
   text-align: left;
@@ -895,6 +908,8 @@ th {
 td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; color: var(--ink); }
 tr:last-child td { border-bottom: none; }
 tr.hl td { background: var(--ok-bg); font-weight: 700; color: var(--ok); }
+tr.row-sub td { background: var(--bg-canvas); font-weight: 700; color: var(--ink); }
+tr.row-sec td { background: var(--brand-soft); font-weight: 700; color: var(--brand); }
 th.r, td.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .tag-txt { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-size: 0.84rem; white-space: nowrap; }
@@ -949,6 +964,7 @@ th.r, td.r { text-align: right; font-variant-numeric: tabular-nums; white-space:
   max-width: 880px;
   margin: 0 auto;
   box-shadow: 0 12px 32px rgba(16, 37, 58, 0.06);
+  overflow-x: hidden;
 }
 .pp-head {
   display: flex;
@@ -964,7 +980,7 @@ th.r, td.r { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .pp-title h2 { margin: 0; font-size: 1.24rem; letter-spacing: -0.02em; color: var(--ink); }
 .pp-title p { margin: 3px 0 0; font-size: 0.86rem; color: var(--ink-2); }
 
-.pp-sec { margin-top: 22px; }
+.pp-sec { margin-top: 22px; min-width: 0; }
 .pp-sec h3 {
   margin: 0 0 10px;
   font-size: 0.84rem;
@@ -1082,7 +1098,8 @@ th.r, td.r { text-align: right; font-variant-numeric: tabular-nums; white-space:
   .main { margin-left: 0 !important; }
   .content { padding: 0 !important; max-width: none !important; }
   #view-passport { display: block !important; }
-  .pp-sheet { border: none !important; box-shadow: none !important; padding: 0 !important; max-width: none !important; }
+  .pp-sheet { border: none !important; box-shadow: none !important; padding: 0 !important; max-width: none !important; overflow: visible !important; }
+  .tbl-wrap { overflow: visible !important; }
   .page-break { page-break-before: always; break-before: page; padding-top: 4mm; }
   .kpi-strip { grid-template-columns: repeat(4, 1fr) !important; }
   .kpi-cell { border-bottom: none !important; border-right: 1px solid #D9D8D2 !important; }

@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; base-uri 'self'; form-action 'self';" />
-  <title>TerraRisk — Simulateur financier &amp; transition (Calvados)</title>
-  <meta name="description" content="Application OAD TerraRisk : point mort réel, arbitrage PAC/PSE/Carbone, paliers coopératives, stress-tests bancaires DSCR et Passeport PDF A4." />
+  <title>TerraRisk - Simulateur financier et transition agricole</title>
+  <meta name="description" content="Simulateur financier agricole : EBE, marge de sécurité, point mort trésorerie, plan de trésorerie 12 mois, assurance récolte MRC, DEP et dossier bancaire." />
   <link rel="icon" type="image/png" href="assets/logo_terrarisk_icone_officiel.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,7 +17,7 @@
   <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
   <div class="shell">
-    <!-- ==================== SIDEBAR (DAYLIGHT STONE RAIL) ==================== -->
+    <!-- ==================== SIDEBAR ==================== -->
     <aside class="sidebar" id="sidebar" aria-label="Menu de l'application">
       <div class="sb-head">
         <a href="../" class="sb-brand" title="Retour au site TerraRisk">
@@ -35,14 +35,14 @@
           <button type="button" class="farm-btn active" id="btn-plaine" aria-pressed="true">
             <div>
               <strong>Plaine de Caen</strong>
-              <small>160 ha · Grandes cultures</small>
+              <small>160 ha, grandes cultures, 1 associé</small>
             </div>
             <span class="farm-dot" aria-hidden="true"></span>
           </button>
           <button type="button" class="farm-btn" id="btn-bocage" aria-pressed="false">
             <div>
-              <strong>Bocage Calvados</strong>
-              <small>110 ha · 80 VL · 8 km haies</small>
+              <strong>Bocage Virois</strong>
+              <small>120 ha, 80 VL, GAEC 2 associés</small>
             </div>
             <span class="farm-dot" aria-hidden="true"></span>
           </button>
@@ -61,7 +61,7 @@
         </button>
         <button type="button" class="nav-btn" data-view="radar">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
-          <span>Marchés &amp; Chocs</span>
+          <span>Trésorerie &amp; Risques</span>
         </button>
         <button type="button" class="nav-btn" data-view="passport">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 15l2 2 4-4"/></svg>
@@ -69,7 +69,7 @@
         </button>
       </nav>
 
-      <!-- Tabular High-Contrast Banking Score (no decorative progress ring) -->
+      <!-- Tabular Banking Resilience Card -->
       <div class="sb-score" id="sb-score-box">
         <div class="sb-score-head">
           <span class="sb-score-lbl">Résilience bancaire</span>
@@ -84,6 +84,10 @@
       </div>
 
       <div class="sb-foot">
+        <a class="sb-link" href="../methodologie.html">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          <span>Méthodologie &amp; Calculs</span>
+        </a>
         <button type="button" class="sb-link" id="open-legal">
           <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
           <span>Cadre OAD &amp; RGPD</span>
@@ -104,7 +108,7 @@
           </button>
           <h1 class="tb-title" id="top-title">Synthèse</h1>
           <span class="tb-sep" aria-hidden="true">/</span>
-          <span class="tb-farm" id="top-farm">Cas type Plaine de Caen · 160 ha</span>
+          <span class="tb-farm" id="top-farm">Plaine de Caen (160 ha)</span>
         </div>
 
         <div class="tb-controls">
@@ -114,10 +118,10 @@
             <button type="button" id="btn-s2" class="active">S2 TerraRisk</button>
           </div>
           <div class="seg" role="group" aria-label="Horizon">
-            <button type="button" id="btn-an13" class="active">An 1–3</button>
+            <button type="button" id="btn-an13" class="active">An 1-3</button>
             <button type="button" id="btn-an4">An 4+</button>
           </div>
-          <button type="button" class="btn btn-sec hide-sm" id="btn-json" title="Exporter vos paramètres et calculs au format JSON Data-Agri">JSON</button>
+          <button type="button" class="btn btn-sec hide-sm" id="btn-json" title="Exporter vos paramètres et calculs en JSON">JSON</button>
           <button type="button" class="btn btn-primary" id="btn-pdf">
             <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
             <span><span class="hide-xs">Passeport </span>PDF</span>
@@ -126,7 +130,7 @@
       </header>
 
       <main class="content" id="workspace">
-        <!-- Mobile Compact Controls (Farm + Scenario + Horizon) -->
+        <!-- Mobile Quick Controls -->
         <div class="mobile-bar" aria-label="Contrôles rapides mobiles">
           <div class="seg" role="group" aria-label="Exploitation">
             <button type="button" data-mf="plaine" class="active">Plaine</button>
@@ -138,20 +142,20 @@
             <button type="button" data-ms="S2" class="active">S2</button>
           </div>
           <div class="seg" role="group" aria-label="Horizon">
-            <button type="button" data-mp="an1_3" class="active">An 1–3</button>
+            <button type="button" data-mp="an1_3" class="active">An 1-3</button>
             <button type="button" data-mp="an4_plus">An 4+</button>
           </div>
         </div>
 
-        <!-- Data Provenance & Network Transparency Bar (zero invented data / offline-ready) -->
-        <div class="prov-bar" id="prov-bar">
+        <!-- Provenance & Offline Status Bar -->
+        <div class="prov-bar" id="prov-bar" aria-live="polite">
           <span class="prov-item" id="prov-source">
             <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-            <span>Référentiel type Calvados (Arvalis · Idele · PAC 2025)</span>
+            <span>Cas type Calvados modifiable dans le simulateur</span>
           </span>
           <span class="prov-item" id="net-status">
             <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
-            <span>Calculs locaux · Cours réf. Déc. 2026</span>
+            <span>Calculs locaux, disponible hors-ligne</span>
           </span>
         </div>
 
@@ -159,30 +163,31 @@
         <section id="view-overview" class="view active" aria-label="Synthèse exploitation">
           <div class="kpi-strip">
             <div class="kpi-cell">
-              <div class="kpi-k">Marge avant aides</div>
-              <div class="kpi-v neg num" id="ov-marge-hors">--</div>
-              <div class="kpi-s" id="ov-marge-hors-sub">--</div>
+              <div class="kpi-k">EBE annuel</div>
+              <div class="kpi-v num" id="ov-ebe">--</div>
+              <div class="kpi-s" id="ov-ebe-sub">--</div>
             </div>
             <div class="kpi-cell">
-              <div class="kpi-k">Aides arbitrées</div>
-              <div class="kpi-v ok num" id="ov-aides">--</div>
-              <div class="kpi-s" id="ov-aides-sub">--</div>
+              <div class="kpi-k">Marge de sécurité</div>
+              <div class="kpi-v ok num" id="ov-marge-sec">--</div>
+              <div class="kpi-s" id="ov-marge-sec-sub">--</div>
             </div>
             <div class="kpi-cell">
-              <div class="kpi-k">Marge nette TerraRisk</div>
-              <div class="kpi-v ok num" id="ov-marge-avec">--</div>
-              <div class="kpi-s" id="ov-marge-avec-sub">--</div>
-            </div>
-            <div class="kpi-cell">
-              <div class="kpi-k" id="ov-pm-lbl">Point mort Blé</div>
+              <div class="kpi-k" id="ov-pm-lbl">Point mort trésorerie</div>
               <div class="kpi-v num" id="ov-pm">--</div>
               <div class="kpi-s" id="ov-pm-sub">--</div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-k">Annuités sur EBE</div>
+              <div class="kpi-v num" id="ov-debt">--</div>
+              <div class="kpi-s" id="ov-debt-sub">--</div>
             </div>
           </div>
 
           <div class="meta-row">
             <div class="meta-items">
-              <span>Carbone : <strong class="num" id="ov-co2">--</strong></span>
+              <span>Aides env. arbitrées <strong class="num" id="ov-aides-env">--</strong></span>
+              <span>Carbone <strong class="num" id="ov-co2">--</strong></span>
               <span><strong class="num" id="ov-l2">--</strong></span>
               <span><strong class="num" id="ov-l3">--</strong></span>
             </div>
@@ -193,8 +198,8 @@
             <div>
               <div class="card">
                 <div class="card-hd">
-                  <h2>Pont de marge annuel</h2>
-                  <button type="button" class="btn btn-text" data-goto="sim">Ajuster les leviers →</button>
+                  <h2>Formation du disponible annuel</h2>
+                  <button type="button" class="btn btn-text" data-goto="sim">Modifier les paramètres →</button>
                 </div>
                 <div class="chart-wrap wf-scroll" id="wf-ov-wrap">
                   <div id="wf-ov"></div>
@@ -205,7 +210,7 @@
 
               <div class="card">
                 <div class="card-hd">
-                  <h2>Trajectoire trésorerie 5 ans (cumul net)</h2>
+                  <h2>Trésorerie disponible cumulée sur 5 ans</h2>
                   <span class="hd-meta num" id="traj-delta">--</span>
                 </div>
                 <div class="chart-wrap" id="traj-wrap">
@@ -228,16 +233,16 @@
             <div>
               <div class="card">
                 <div class="card-hd">
-                  <h2>Résistance bancaire (DSCR : S0 vs TerraRisk)</h2>
-                  <button type="button" class="btn btn-text" data-goto="radar">Stress-tests →</button>
+                  <h2>Résistance bancaire (DSCR après prélèvements)</h2>
+                  <button type="button" class="btn btn-text" data-goto="radar">Détail chocs →</button>
                 </div>
                 <div class="dscr-list" id="ov-dscr"></div>
               </div>
 
               <div class="card">
                 <div class="card-hd">
-                  <h2>Décisions marchés (Cours réf. Déc. 2026)</h2>
-                  <button type="button" class="btn btn-text" data-goto="radar">Paliers →</button>
+                  <h2>Points d'attention trésorerie et marchés</h2>
+                  <button type="button" class="btn btn-text" data-goto="radar">Plan 12 mois →</button>
                 </div>
                 <div id="ov-alerts" class="notice-stack"></div>
               </div>
@@ -265,7 +270,7 @@
               <div class="field-row">
                 <div class="field">
                   <label for="f-nom">Nom exploitation</label>
-                  <input type="text" id="f-nom" maxlength="60" autocomplete="off" value="Cas type Plaine de Caen" />
+                  <input type="text" id="f-nom" maxlength="60" autocomplete="off" value="Plaine de Caen (cas type)" />
                 </div>
                 <div class="field">
                   <label for="f-commune">Commune (14)</label>
@@ -274,8 +279,16 @@
               </div>
 
               <div class="sl-group">
-                <div class="sl-top"><label for="f-annuites">Annuités bancaires / an</label><span class="sl-val num" id="v-f-annuites">42 000 €</span></div>
-                <input type="range" id="f-annuites" min="15000" max="90000" step="2000" value="42000" />
+                <div class="sl-top"><label for="f-associes">Associés exploitants (transparence GAEC / DEP)</label><span class="sl-val num" id="v-f-associes">1 associé</span></div>
+                <input type="range" id="f-associes" min="1" max="4" step="1" value="1" />
+              </div>
+              <div class="sl-group">
+                <div class="sl-top"><label for="f-annuites">Annuités bancaires MLT / an</label><span class="sl-val num" id="v-f-annuites">52 000 €</span></div>
+                <input type="range" id="f-annuites" min="15000" max="120000" step="1000" value="52000" />
+              </div>
+              <div class="sl-group">
+                <div class="sl-top"><label for="f-prelev">Prélèvements privés / an</label><span class="sl-val num" id="v-f-prelev">34 000 €</span></div>
+                <input type="range" id="f-prelev" min="18000" max="96000" step="1000" value="34000" />
               </div>
 
               <div class="hr"></div>
@@ -287,7 +300,7 @@
                   <input type="range" id="p-sau" min="60" max="320" step="10" value="160" />
                 </div>
                 <div class="sl-group">
-                  <div class="sl-top"><label for="p-leg">Légumineuses (Pois / Féverole)</label><span class="sl-val num" id="v-p-leg">17,5 %</span></div>
+                  <div class="sl-top"><label for="p-leg">Légumineuses (Pois, Féverole)</label><span class="sl-val num" id="v-p-leg">17,5 %</span></div>
                   <input type="range" id="p-leg" min="0" max="25" step="2.5" value="17.5" />
                 </div>
                 <div class="sl-group">
@@ -300,25 +313,27 @@
                 </div>
 
                 <div class="hr"></div>
-                <div class="sub-lbl">Aides &amp; primes activées</div>
+                <div class="sub-lbl">Aides et protections activées</div>
                 <div class="lever-list">
-                  <label class="lever is-on" id="lc-p-eco"><div><strong>Éco-régime PAC Supérieur</strong><small>63 €/ha vs 46 €/ha</small></div><span class="sw"><input type="checkbox" id="p-eco" checked /><span class="sw-track"></span></span></label>
-                  <label class="lever is-on" id="lc-p-pse"><div><strong>PSE Captage Eau (AESN)</strong><small>45 €/ha</small></div><span class="sw"><input type="checkbox" id="p-pse" checked /><span class="sw-track"></span></span></label>
-                  <label class="lever is-on" id="lc-p-filiere"><div><strong>Prime Filière Scope 3</strong><small>+12 €/t blé · +18 €/t colza</small></div><span class="sw"><input type="checkbox" id="p-filiere" checked /><span class="sw-track"></span></span></label>
-                  <label class="lever is-on" id="lc-p-lbc"><div><strong>Label Bas-Carbone Sols</strong><small>32 €/tCO₂ · puits sols séparé</small></div><span class="sw"><input type="checkbox" id="p-lbc" checked /><span class="sw-track"></span></span></label>
-                  <label class="lever is-on" id="lc-p-pret"><div><strong>Bonification Prêt Vert</strong><small>-0,60 pt sur encours transition</small></div><span class="sw"><input type="checkbox" id="p-pret" checked /><span class="sw-track"></span></span></label>
+                  <label class="lever is-on" id="lc-p-eco"><div><strong>Écorégime PAC supérieur</strong><small>63,39 €/ha contre 46,34 €/ha en base</small></div><span class="sw"><input type="checkbox" id="p-eco" checked /><span class="sw-track"></span></span></label>
+                  <label class="lever is-on" id="lc-p-pse"><div><strong>PSE Captage Eau</strong><small>45 €/ha</small></div><span class="sw"><input type="checkbox" id="p-pse" checked /><span class="sw-track"></span></span></label>
+                  <label class="lever is-on" id="lc-p-filiere"><div><strong>Prime filière bas-carbone</strong><small>+12 €/t blé et +18 €/t colza</small></div><span class="sw"><input type="checkbox" id="p-filiere" checked /><span class="sw-track"></span></span></label>
+                  <label class="lever is-on" id="lc-p-lbc"><div><strong>Label Bas-Carbone sols</strong><small>32 €/tCO₂ sur le stockage sols séparé</small></div><span class="sw"><input type="checkbox" id="p-lbc" checked /><span class="sw-track"></span></span></label>
+                  <label class="lever is-on" id="lc-p-mrc"><div><strong>Assurance récolte MRC</strong><small>Subvention 70 %, franchise 20 %, reliée aux chocs</small></div><span class="sw"><input type="checkbox" id="p-mrc" checked /><span class="sw-track"></span></span></label>
+                  <label class="lever is-on" id="lc-p-pret"><div><strong>Prêt transition vert (-0,60 pt)</strong><small>Réduit directement les annuités bancaires</small></div><span class="sw"><input type="checkbox" id="p-pret" checked /><span class="sw-track"></span></span></label>
+                  <label class="lever" id="lc-p-diff"><div><strong>Différé capital 24 mois (An 1-2)</strong><small>Allège les échéances au démarrage de la transition</small></div><span class="sw"><input type="checkbox" id="p-diff" /><span class="sw-track"></span></span></label>
                 </div>
               </div>
 
               <!-- Bocage Controls -->
               <div id="controls-bocage" style="display:none;">
                 <div class="sl-group">
-                  <div class="sl-top"><label for="b-sau">Surface (SAU)</label><span class="sl-val num" id="v-b-sau">110 ha</span></div>
-                  <input type="range" id="b-sau" min="50" max="220" step="10" value="110" />
+                  <div class="sl-top"><label for="b-sau">Surface (SAU)</label><span class="sl-val num" id="v-b-sau">120 ha</span></div>
+                  <input type="range" id="b-sau" min="50" max="240" step="10" value="120" />
                 </div>
                 <div class="sl-group">
-                  <div class="sl-top"><label for="b-lait">Volume lait base</label><span class="sl-val num" id="v-b-lait">700 000 L</span></div>
-                  <input type="range" id="b-lait" min="350" max="1200" step="50" value="700" />
+                  <div class="sl-top"><label for="b-lait">Volume lait livré</label><span class="sl-val num" id="v-b-lait">680 000 L</span></div>
+                  <input type="range" id="b-lait" min="350" max="1200" step="10" value="680" />
                 </div>
                 <div class="sl-group">
                   <div class="sl-top"><label for="b-haies">Linéaire de haies</label><span class="sl-val num" id="v-b-haies">8,0 km</span></div>
@@ -334,44 +349,42 @@
                 </div>
 
                 <div class="hr"></div>
-                <div class="sub-lbl">Aides &amp; arbitrage réglementaire</div>
+                <div class="sub-lbl">Aides, arbitrage et protections</div>
                 <div class="lever-list">
-                  <label class="lever is-on" id="lc-b-eco"><div><strong>Éco-régime Supérieur Herbe</strong><small>63 €/ha</small></div><span class="sw"><input type="checkbox" id="b-eco" checked /><span class="sw-track"></span></span></label>
-                  <label class="lever is-on" id="lc-b-bonushaies"><div><strong>Bonus Haies PAC 2025</strong><small>20 €/ha</small><span class="blocked-tag">Écarté — non-cumul PSE</span></div><span class="sw"><input type="checkbox" id="b-bonushaies" checked /><span class="sw-track"></span></span></label>
-                  <label class="lever is-on" id="lc-b-pse"><div><strong>PSE Herbe &amp; Bocage AESN</strong><small>70 €/ha</small></div><span class="sw"><input type="checkbox" id="b-pse" checked /><span class="sw-track"></span></span></label>
-                  <label class="lever is-on" id="lc-b-filiere"><div><strong>Prime Lait Scope 3</strong><small>+15 €/1 000 L</small></div><span class="sw"><input type="checkbox" id="b-filiere" checked /><span class="sw-track"></span></span></label>
-                  <label class="lever is-on" id="lc-b-lbc"><div><strong>LBC Haies SYMBIOSE</strong><small>32 €/tCO₂ · puits haies séparé</small></div><span class="sw"><input type="checkbox" id="b-lbc" checked /><span class="sw-track"></span></span></label>
-                  <label class="lever is-on" id="lc-b-pret"><div><strong>Bonification Prêt Vert</strong><small>-0,60 pt sur encours transition</small></div><span class="sw"><input type="checkbox" id="b-pret" checked /><span class="sw-track"></span></span></label>
+                  <label class="lever is-on" id="lc-b-eco"><div><strong>Écorégime supérieur herbe</strong><small>63,39 €/ha</small></div><span class="sw"><input type="checkbox" id="b-eco" checked /><span class="sw-track"></span></span></label>
+                  <label class="lever is-on" id="lc-b-bonushaies"><div><strong>Bonus haies PAC</strong><small>20 €/ha</small><span class="blocked-tag">Écarté, non cumulable avec le PSE</span></div><span class="sw"><input type="checkbox" id="b-bonushaies" checked /><span class="sw-track"></span></span></label>
+                  <label class="lever is-on" id="lc-b-pse"><div><strong>PSE Herbe et Bocage</strong><small>70 €/ha</small></div><span class="sw"><input type="checkbox" id="b-pse" checked /><span class="sw-track"></span></span></label>
+                  <label class="lever is-on" id="lc-b-filiere"><div><strong>Prime lait bas-carbone</strong><small>+15 €/1 000 L</small></div><span class="sw"><input type="checkbox" id="b-filiere" checked /><span class="sw-track"></span></span></label>
+                  <label class="lever is-on" id="lc-b-lbc"><div><strong>Label Bas-Carbone haies</strong><small>32 €/tCO₂ sur le puits haies séparé</small></div><span class="sw"><input type="checkbox" id="b-lbc" checked /><span class="sw-track"></span></span></label>
+                  <label class="lever" id="lc-b-mrc"><div><strong>Assurance prairies et cultures MRC</strong><small>Subvention 70 %, amortit les rachats fourragers</small></div><span class="sw"><input type="checkbox" id="b-mrc" /><span class="sw-track"></span></span></label>
+                  <label class="lever is-on" id="lc-b-pret"><div><strong>Prêt transition vert (-0,60 pt)</strong><small>Réduit directement les annuités bancaires</small></div><span class="sw"><input type="checkbox" id="b-pret" checked /><span class="sw-track"></span></span></label>
+                  <label class="lever" id="lc-b-diff"><div><strong>Différé capital 24 mois (An 1-2)</strong><small>Allège les échéances au démarrage de la transition</small></div><span class="sw"><input type="checkbox" id="b-diff" /><span class="sw-track"></span></span></label>
                 </div>
               </div>
             </div>
 
             <div>
-              <!-- Compact Live Summary Bar (eliminates redundant 4-card duplication) -->
               <div class="sim-summary">
-                <div><span>Marge nette</span><strong class="ok num" id="kpi-marge-avec">--</strong></div>
+                <div><span>EBE annuel</span><strong class="num" id="kpi-ebe">--</strong></div>
+                <div><span>Marge sécurité</span><strong class="ok num" id="kpi-marge-sec">--</strong></div>
                 <div><span id="kpi-pm-lbl">Point mort</span><strong class="num" id="kpi-pm">--</strong></div>
-                <div><span>Aides arbitrées</span><strong class="ok num" id="kpi-aides">--</strong></div>
-                <div><span>Avant aides</span><strong class="neg num" id="kpi-marge-hors">--</strong></div>
+                <div><span>DSCR Base</span><strong class="num" id="kpi-dscr">--</strong></div>
               </div>
 
               <div id="sim-arb" class="notice-stack" style="margin-bottom:16px;"></div>
 
               <div class="card">
                 <div class="card-hd">
-                  <h2>Cascade financière annuelle</h2>
-                  <span class="hd-meta">Survolez une barre pour le détail</span>
+                  <h2>Compte de résultat synthétique (S0 vs Simulation)</h2>
+                  <span class="hd-meta">En euros / an, hors amortissements</span>
                 </div>
-                <div class="chart-wrap wf-scroll" id="wf-sim-wrap">
-                  <div id="wf-sim"></div>
-                  <div class="tt" id="tt-wf-sim"></div>
-                </div>
+                <div class="tbl-wrap" id="sim-pnl-tbl"></div>
               </div>
 
               <div class="card">
                 <div class="card-hd">
-                  <h2>Ventilation des aides arbitrées</h2>
-                  <span class="hd-meta">Zéro double comptage</span>
+                  <h2>Détail des aides arbitrées</h2>
+                  <span class="hd-meta">Sans double comptage</span>
                 </div>
                 <div class="tbl-wrap" id="sim-aides-tbl"></div>
               </div>
@@ -379,12 +392,31 @@
           </div>
         </section>
 
-        <!-- ==================== VIEW 2 : MARCHÉS & CHOCS ==================== -->
-        <section id="view-radar" class="view" aria-label="Marchés et stress-tests bancaires">
+        <!-- ==================== VIEW 2 : TRÉSORERIE & RISQUES ==================== -->
+        <section id="view-radar" class="view" aria-label="Trésorerie mensuelle, marchés et stress-tests">
+          <!-- Plan de trésorerie 12 mois BFR -->
+          <div class="card">
+            <div class="card-hd">
+              <h2>Plan de trésorerie sur 12 mois (BFR et décalage PAC)</h2>
+              <div class="inline-ctrl">
+                <label for="t-start">Solde au 1er janvier</label>
+                <span class="sl-val num" id="v-t-start">15 000 €</span>
+                <input type="range" id="t-start" min="0" max="60000" step="5000" value="15000" style="width:130px;" />
+              </div>
+            </div>
+            <div class="fin-strip" id="cash-strip"></div>
+            <div class="chart-wrap" id="cash-wrap">
+              <div id="cash-svg"></div>
+              <div class="tt" id="tt-cash"></div>
+            </div>
+            <div class="legend-bar" id="cash-legend"></div>
+          </div>
+
+          <!-- Marchés et Paliers -->
           <div class="grid-main">
             <div class="card">
               <div class="card-hd">
-                <h2>Historique marchés (2021 – Déc. 2026)</h2>
+                <h2>Évolution des cours (2021 - 2026)</h2>
                 <div class="seg" id="mkt-seg" role="group" aria-label="Série de prix">
                   <button type="button" data-mkt="ble" class="active">Blé</button>
                   <button type="button" data-mkt="colza">Colza</button>
@@ -402,8 +434,8 @@
 
             <div class="card">
               <div class="card-hd">
-                <h2>Simulateur cours &amp; couverture</h2>
-                <span class="hd-meta">Contrats physiques</span>
+                <h2>Couverture et prix simulé</h2>
+                <span class="hd-meta">Contrats physiques coopératives</span>
               </div>
               <div class="sl-group">
                 <div class="sl-top"><label for="r-couv" id="lbl-r-couv">Part récolte sécurisée</label><span class="sl-val num" id="v-r-couv">60 %</span></div>
@@ -411,7 +443,7 @@
               </div>
               <div class="sl-group">
                 <div class="sl-top"><label for="r-prix" id="lbl-r-prix">Prix blé net ferme simulé</label><span class="sl-val num" id="v-r-prix">213 €/t</span></div>
-                <input type="range" id="r-prix" min="150" max="280" step="2" value="213" />
+                <input type="range" id="r-prix" min="150" max="280" step="1" value="213" />
               </div>
               <div class="hr"></div>
               <div id="radar-alerts" class="notice-stack"></div>
@@ -421,14 +453,15 @@
           <div class="card">
             <div class="card-hd">
               <h2>Plan de sécurisation coopérative</h2>
-              <span class="hd-meta">Seuils calculés au-dessus du point mort réel</span>
+              <span class="hd-meta">Seuils calés sur le point mort trésorerie</span>
             </div>
             <div class="tbl-wrap" id="paliers-tbl"></div>
           </div>
 
+          <!-- Stress-tests bancaires & MRC -->
           <div class="card">
             <div class="card-hd">
-              <h2>Stress-tests bancaires (DSCR = EBE / Annuités)</h2>
+              <h2>Stress-tests bancaires (DSCR après prélèvements privés)</h2>
               <div class="seg" id="choc-seg" role="group" aria-label="Scénario de choc">
                 <button type="button" data-choc="base" class="active">Base</button>
                 <button type="button" data-choc="prix">Choc Prix</button>
@@ -445,7 +478,7 @@
               </div>
               <div class="sl-group" style="margin:0;">
                 <div class="sl-top"><label for="st-rdt">Choc volume / rendement</label><span class="sl-val num" id="v-st-rdt">0 %</span></div>
-                <input type="range" id="st-rdt" min="-30" max="10" step="2" value="0" />
+                <input type="range" id="st-rdt" min="-35" max="10" step="1" value="0" />
               </div>
               <div class="sl-group" style="margin:0;">
                 <div class="sl-top"><label for="st-intr">Choc intrants / aliments</label><span class="sl-val num" id="v-st-intr">0 %</span></div>
@@ -457,12 +490,22 @@
             <div class="fin-strip" id="fin-strip"></div>
             <div class="tbl-wrap" id="stress-tbl"></div>
           </div>
+
+          <!-- Épargne de précaution DEP 2026 -->
+          <div class="card">
+            <div class="card-hd">
+              <h2>Épargne de précaution (DEP) et lissage fiscal</h2>
+              <span class="hd-meta" id="dep-meta">Barème par tranches</span>
+            </div>
+            <div class="fin-strip" id="dep-strip"></div>
+            <div id="dep-note" class="notice-stack"></div>
+          </div>
         </section>
 
         <!-- ==================== VIEW 3 : PASSEPORT BANQUE ==================== -->
         <section id="view-passport" class="view" aria-label="Passeport Transition Bankable">
           <div class="pp-bar">
-            <span style="font-size:0.86rem;color:var(--ink-3);font-weight:500;">Aperçu A4 (2 pages) · Export volontaire opt-in (RGPD &amp; Charte Data-Agri)</span>
+            <span style="font-size:0.86rem;color:var(--ink-3);font-weight:500;">Aperçu A4 (2 pages), export volontaire vers votre banque ou centre de gestion</span>
             <div class="pp-bar-actions">
               <button type="button" class="btn btn-sec" id="pp-json">Exporter JSON</button>
               <button type="button" class="btn btn-primary" id="pp-print">Imprimer / PDF (A4)</button>
@@ -474,7 +517,7 @@
     </div>
   </div>
 
-  <!-- Mobile Bottom Navigation Bar (one-thumb cabin ergonomics) -->
+  <!-- Mobile Bottom Navigation Bar -->
   <nav class="bottom-nav" aria-label="Navigation rapide mobile">
     <button type="button" class="bn-btn active" data-view="overview" aria-current="page">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
@@ -486,7 +529,7 @@
     </button>
     <button type="button" class="bn-btn" data-view="radar">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
-      <span>Marchés</span>
+      <span>Trésorerie</span>
     </button>
     <button type="button" class="bn-btn" data-view="passport">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 15l2 2 4-4"/></svg>
@@ -494,14 +537,14 @@
     </button>
   </nav>
 
-  <!-- Native Accessible Legal & RGPD Dialog -->
+  <!-- Native Legal & RGPD Dialog -->
   <dialog class="legal-dialog" id="legal-dialog" aria-labelledby="legal-title">
-    <h2 id="legal-title">Cadre OAD, Sources &amp; Charte Data-Agri</h2>
-    <p><strong>TerraRisk</strong> est un Outil d'Aide à la Décision (OAD) analytique indépendant, développé par Victor Crespin à l'ESA d'Angers (Concours Entrepreneuriat à Impact 2027).</p>
+    <h2 id="legal-title">Cadre d'utilisation et propriété des données</h2>
+    <p><strong>TerraRisk</strong> est un outil d'aide à la décision analytique indépendant conçu pour préparer vos choix économiques et vos rendez-vous bancaires.</p>
     <ul>
-      <li><strong>Hors champ AMF / MIFID II / ORIAS :</strong> aucun conseil en investissement financier (CIF), aucune exécution ou transmission d'ordre, aucun fonds détenu, aucun courtage.</li>
-      <li><strong>Propriété exclusive (RGPD &amp; Data-Agri) :</strong> vos données sont calculées localement dans votre navigateur. Zéro transmission automatique à une banque ou coopérative (export PDF/JSON strictement volontaire).</li>
-      <li><strong>Transparence des sources :</strong> Arvalis, Terres Inovia, Idele INOSYS &amp; CAP'2ER, ADEME, PAC 2025, AESN, SYMBIOSE Normandie, Euronext / FranceAgriMer (cours de référence Déc. 2026).</li>
+      <li><strong>Hors activité financière réglementée.</strong> Aucun conseil en investissement financier, aucune exécution d'ordre sur produits dérivés, aucun fonds détenu ni courtage d'assurance ou de crédit.</li>
+      <li><strong>Données locales uniquement.</strong> Tous les calculs tournent dans votre navigateur. Aucune donnée n'est envoyée à une banque ou une coopérative sans votre export volontaire en PDF ou JSON.</li>
+      <li><strong>Transparence complète.</strong> Les équations comptables, les barèmes retenus et les hypothèses de calcul sont détaillés dans la page <a href="../methodologie.html" style="color:var(--brand);font-weight:700;text-decoration:underline;">Méthodologie &amp; Calculs</a>.</li>
     </ul>
     <div class="dialog-actions">
       <button type="button" class="btn btn-sec" id="btn-purge-data">Effacer mes données locales</button>

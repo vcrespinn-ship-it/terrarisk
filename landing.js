@@ -3,7 +3,6 @@
 document.addEventListener('DOMContentLoaded', () => {
   const MVP_BASE = (document.body && document.body.dataset.mvpBase) || './mvp/';
 
-  // Mobile drawer
   const burgerBtn = document.getElementById('burger-btn');
   const mDrawer = document.getElementById('m-drawer');
   const mBackdrop = document.getElementById('m-backdrop');
@@ -22,62 +21,53 @@ document.addEventListener('DOMContentLoaded', () => {
   mDrawer.querySelectorAll('a').forEach(a => a.addEventListener('click', () => toggleMobile(false)));
   window.addEventListener('keydown', e => { if (e.key === 'Escape' && mDrawer.classList.contains('open')) toggleMobile(false); });
 
-  // SVG inline status icons (strictly paired with text)
   const ICO_OK = '<svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
   const ICO_WARN = '<svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
   const ICO_BAD = '<svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
 
-  // Working Hero Simulator (exact canonical engine outputs)
+  // Exact v5 accounting engine outputs (EBE -> Annuités -> Prélèvements -> Disponible)
   const HERO = {
     plaine: {
       an13: {
-        net: '+22\u00A0703 €', pmLbl: 'Point mort Blé', pm: '180,7 €/t', score: '94 / 100',
-        note: 'Cas type Plaine 160 ha · Scope 3 séparé du LBC sols (161,7 tCO₂/an)',
+        ebe: '108\u00A0136 €', net: '+23\u00A0036 €', pmLbl: 'Point mort blé', pm: '185,4 €/t',
+        note: 'Annuités 51 100 € et prélèvements 34 000 € déjà déduits',
         bars: [
-          { l: 'Avant aides', v: -8014, c: '#9B1C1C' },
-          { l: 'PAC/Lég.', v: 13496, c: '#0F5132' },
-          { l: 'PSE Eau', v: 7200, c: '#0F5132' },
-          { l: 'Scope 3', v: 7361, c: '#0F5132' },
-          { l: 'LBC/Prêt', v: 2660, c: '#0F5132' },
-          { l: 'Net', v: 22703, c: '#10253A', total: true }
+          { l: 'EBE', v: 108136, c: '#10253A', start: true },
+          { l: 'Annuités', v: -51100, c: '#9B1C1C' },
+          { l: 'Prélèv.', v: -34000, c: '#8A3E05' },
+          { l: 'Disponible', v: 23036, c: '#0F5132', total: true }
         ]
       },
       an4: {
-        net: '+38\u00A0077 €', pmLbl: 'Point mort Blé', pm: '169,4 €/t', score: '100 / 100',
-        note: 'Cas type Plaine 160 ha stabilisé · -26,3 €/t vs S0 (195,7 €/t)',
+        ebe: '122\u00A0661 €', net: '+37\u00A0561 €', pmLbl: 'Point mort blé', pm: '174,8 €/t',
+        note: 'Régime stabilisé : -18,7 €/t sur le point mort par rapport à S0',
         bars: [
-          { l: 'Avant aides', v: 6885, c: '#4D575E' },
-          { l: 'PAC/Lég.', v: 13496, c: '#0F5132' },
-          { l: 'PSE Eau', v: 7200, c: '#0F5132' },
-          { l: 'Scope 3', v: 7837, c: '#0F5132' },
-          { l: 'LBC/Prêt', v: 2660, c: '#0F5132' },
-          { l: 'Net', v: 38077, c: '#10253A', total: true }
+          { l: 'EBE', v: 122661, c: '#10253A', start: true },
+          { l: 'Annuités', v: -51100, c: '#9B1C1C' },
+          { l: 'Prélèv.', v: -34000, c: '#8A3E05' },
+          { l: 'Disponible', v: 37561, c: '#0F5132', total: true }
         ]
       }
     },
     bocage: {
       an13: {
-        net: '+15\u00A0234 €', pmLbl: 'Point mort Lait', pm: '452,1 €/kL', score: '73 / 100',
-        note: 'Cas type Bocage 80 VL · PSE retenu, Bonus Haies écarté (167,4 tCO₂/an)',
+        ebe: '135\u00A0061 €', net: '+35\u00A0961 €', pmLbl: 'Point mort lait', pm: '404,9 €/kL',
+        note: 'GAEC 2 associés : annuités 51 100 € et prélèvements 48 000 € déduits',
         bars: [
-          { l: 'Avant aides', v: -13240, c: '#9B1C1C' },
-          { l: 'PAC/Mét.', v: 8790, c: '#0F5132' },
-          { l: 'PSE', v: 7700, c: '#0F5132' },
-          { l: 'Lait S3', v: 9975, c: '#0F5132' },
-          { l: 'SYMB.', v: 2009, c: '#0F5132' },
-          { l: 'Net', v: 15234, c: '#10253A', total: true }
+          { l: 'EBE', v: 135061, c: '#10253A', start: true },
+          { l: 'Annuités', v: -51100, c: '#9B1C1C' },
+          { l: 'Prélèv.', v: -48000, c: '#8A3E05' },
+          { l: 'Disponible', v: 35961, c: '#0F5132', total: true }
         ]
       },
       an4: {
-        net: '+34\u00A0050 €', pmLbl: 'Point mort Lait', pm: '425,4 €/kL', score: '94 / 100',
-        note: 'Cas type Bocage 80 VL stabilisé · -44,7 €/kL vs S0 (470,1 €/kL)',
+        ebe: '151\u00A0564 €', net: '+52\u00A0464 €', pmLbl: 'Point mort lait', pm: '382,1 €/kL',
+        note: 'Régime stabilisé : -46,0 €/1 000 L sur le point mort par rapport à S0',
         bars: [
-          { l: 'Avant aides', v: 5261, c: '#4D575E' },
-          { l: 'PAC/Mét.', v: 8790, c: '#0F5132' },
-          { l: 'PSE', v: 7700, c: '#0F5132' },
-          { l: 'Lait S3', v: 10290, c: '#0F5132' },
-          { l: 'SYMB.', v: 2010, c: '#0F5132' },
-          { l: 'Net', v: 34050, c: '#10253A', total: true }
+          { l: 'EBE', v: 151564, c: '#10253A', start: true },
+          { l: 'Annuités', v: -51100, c: '#9B1C1C' },
+          { l: 'Prélèv.', v: -48000, c: '#8A3E05' },
+          { l: 'Disponible', v: 52464, c: '#0F5132', total: true }
         ]
       }
     }
@@ -92,41 +82,37 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('hp-bocage').classList.toggle('active', hFarm === 'bocage');
     document.getElementById('hp-an13').classList.toggle('active', hPh === 'an13');
     document.getElementById('hp-an4').classList.toggle('active', hPh === 'an4');
+    document.getElementById('hp-ebe').textContent = d.ebe;
     document.getElementById('hp-net').textContent = d.net;
     document.getElementById('hp-pm-lbl').textContent = d.pmLbl;
     document.getElementById('hp-pm').textContent = d.pm;
-    document.getElementById('hp-score').textContent = d.score;
     document.getElementById('hp-note').textContent = d.note;
     document.getElementById('hp-link').href = `${MVP_BASE}?farm=${hFarm}`;
 
     let run = 0;
-    const bars = d.bars.map((b, i) => {
-      if (i === 0) { run = b.v; return { ...b, y0: Math.min(0, b.v), y1: Math.max(0, b.v) }; }
+    const bars = d.bars.map(b => {
+      if (b.start) { run = b.v; return { ...b, y0: 0, y1: b.v }; }
       if (b.total) return { ...b, y0: Math.min(0, b.v), y1: Math.max(0, b.v) };
       const prev = run; run += b.v;
-      return { ...b, y0: prev, y1: run };
+      return { ...b, y0: Math.min(prev, run), y1: Math.max(prev, run) };
     });
-    const ys = bars.flatMap(b => [b.y0, b.y1, 0]);
-    const maxV = Math.max(...ys, 25000) * 1.18;
-    const minV = Math.min(...ys, -5000) * 1.25;
-    const W = 490, H = 184, pL = 16, pR = 16, pT = 22, pB = 28;
-    const yS = v => pT + ((maxV - v) / (maxV - minV)) * (H - pT - pB);
+    const maxV = Math.max(...bars.map(b => b.y1), 120000) * 1.16;
+    const W = 480, H = 180, pL = 18, pR = 18, pT = 24, pB = 28;
+    const yS = v => pT + ((maxV - v) / maxV) * (H - pT - pB);
     const y0 = yS(0);
     const step = (W - pL - pR) / bars.length;
-    const bw = step * 0.52;
+    const bw = Math.min(62, step * 0.56);
 
     let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
     svg += `<line x1="${pL}" y1="${y0.toFixed(1)}" x2="${W - pR}" y2="${y0.toFixed(1)}" stroke="#B9B7AE" stroke-width="1.2"/>`;
     bars.forEach((b, i) => {
       const cx = pL + i * step + step / 2;
-      const top = yS(Math.max(b.y0, b.y1));
-      const bot = yS(Math.min(b.y0, b.y1));
+      const top = yS(b.y1), bot = yS(b.y0);
       const h = Math.max(4, bot - top);
-      svg += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${b.c}"/>`;
-      const txt = (b.v > 0 && i > 0 && !b.total ? '+' : '') + (b.v / 1000).toFixed(1) + 'k';
-      const ly = b.v < 0 ? bot + 14 : top - 6;
-      svg += `<text x="${cx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="11" font-weight="700" fill="${b.c}">${txt}</text>`;
-      svg += `<text x="${cx.toFixed(1)}" y="${H - 7}" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="11" font-weight="600" fill="#374147">${b.l}</text>`;
+      svg += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="5" fill="${b.c}"/>`;
+      const txt = (b.v > 0 && b.total ? '+' : '') + (b.v / 1000).toFixed(1).replace('.', ',') + 'k €';
+      svg += `<text x="${cx.toFixed(1)}" y="${(top - 7).toFixed(1)}" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="11.5" font-weight="700" fill="${b.c}">${txt}</text>`;
+      svg += `<text x="${cx.toFixed(1)}" y="${H - 7}" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="11.5" font-weight="600" fill="#374147">${b.l}</text>`;
     });
     svg += `</svg>`;
     document.getElementById('hp-svg').innerHTML = svg;
@@ -137,25 +123,24 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('hp-an13').addEventListener('click', () => { hPh = 'an13'; renderHero(); });
   document.getElementById('hp-an4').addEventListener('click', () => { hPh = 'an4'; renderHero(); });
 
-  // Comparison table (exact canonical engine outputs)
   const CMP = {
     an13: [
-      ['Marge avant aides (hors DPB)', '+7\u00A0358 €', '-8\u00A0014 €', '-1\u00A0625 €', '-13\u00A0240 €'],
-      ['Aides environnementales arbitrées', '7\u00A0360 €', '30\u00A0717 €', '5\u00A0060 €', '28\u00A0474 €'],
-      ['Marge nette annuelle (hors DPB)', '+14\u00A0718 €', '+22\u00A0703 €', '+3\u00A0435 €', '+15\u00A0234 €'],
-      ['Point mort réel', '195,7 €/t', '180,7 €/t', '470,1 €/kL', '452,1 €/kL'],
-      ['Choc Intrants (DSCR)', '1,56×', '2,00×', '0,62× (Défaut)', '1,38× (Bancable)'],
-      ['Double Crise (DSCR)', '0,07× (Défaut)', '1,08× (0 défaut)', '0,00× (Déficit)', '0,40× (+33 k€ EBE)'],
-      ['Carbone évité / stocké', '0 tCO₂eq', '161,7 tCO₂eq/an', '0 tCO₂eq', '167,4 tCO₂eq/an']
+      ['EBE annuel', '101\u00A0418 €', '108\u00A0136 €', '121\u00A0666 €', '135\u00A0061 €'],
+      ['Aides environnementales arbitrées', '7\u00A0414 €', '30\u00A0572 €', '5\u00A0561 €', '29\u00A0566 €'],
+      ['Annuités sur EBE', '51,3 %', '47,3 %', '42,7 %', '37,8 %'],
+      ['Marge de sécurité (Disponible)', '+15\u00A0418 €', '+23\u00A0036 €', '+21\u00A0666 €', '+35\u00A0961 €'],
+      ['Point mort trésorerie exact', '193,5 €/t', '185,4 €/t', '428,1 €/kL', '404,9 €/kL'],
+      ['Choc Intrants +35 % (DSCR)', '0,94× (Défaut)', '1,31× (Bancable)', '0,65× (Défaut)', '1,39× (Bancable)'],
+      ['Carbone évité ou stocké', '0 tCO₂eq', '161,5 tCO₂eq/an', '0 tCO₂eq', '169,6 tCO₂eq/an']
     ],
     an4: [
-      ['Marge avant aides (hors DPB)', '+7\u00A0358 €', '+6\u00A0885 €', '-1\u00A0625 €', '+5\u00A0261 €'],
-      ['Aides environnementales arbitrées', '7\u00A0360 €', '31\u00A0192 €', '5\u00A0060 €', '28\u00A0789 €'],
-      ['Marge nette stabilisée (hors DPB)', '+14\u00A0718 €', '+38\u00A0077 €', '+3\u00A0435 €', '+34\u00A0050 €'],
-      ['Point mort réel', '195,7 €/t', '169,4 €/t', '470,1 €/kL', '425,4 €/kL'],
-      ['Choc Intrants (DSCR)', '1,56×', '2,36×', '0,62× (Défaut)', '1,83× (Bancable)'],
-      ['Double Crise (DSCR)', '0,07× (Défaut)', '1,38× (Bancable)', '0,00× (Déficit)', '0,81× (+51 k€ EBE)'],
-      ['Carbone évité / stocké', '0 tCO₂eq', '161,7 tCO₂eq/an', '0 tCO₂eq', '170,1 tCO₂eq/an']
+      ['EBE annuel stabilisé', '101\u00A0418 €', '122\u00A0661 €', '121\u00A0666 €', '151\u00A0564 €'],
+      ['Aides environnementales arbitrées', '7\u00A0414 €', '31\u00A0017 €', '5\u00A0561 €', '29\u00A0872 €'],
+      ['Annuités sur EBE', '51,3 %', '41,7 %', '42,7 %', '33,7 %'],
+      ['Marge de sécurité (Disponible)', '+15\u00A0418 €', '+37\u00A0561 €', '+21\u00A0666 €', '+52\u00A0464 €'],
+      ['Point mort trésorerie exact', '193,5 €/t', '174,8 €/t', '428,1 €/kL', '382,1 €/kL'],
+      ['Choc Intrants +35 % (DSCR)', '0,94× (Défaut)', '1,59× (Bancable)', '0,65× (Défaut)', '1,74× (Bancable)'],
+      ['Carbone évité ou stocké', '0 tCO₂eq', '161,5 tCO₂eq/an', '0 tCO₂eq', '172,3 tCO₂eq/an']
     ]
   };
 
@@ -163,7 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (txt.includes('Défaut') || txt.includes('Déficit')) {
       return `<span class="st-cell bad">${ICO_BAD}${txt}</span>`;
     }
-    if (isTr && (txt.includes('0 défaut') || txt.includes('Bancable'))) {
+    if (isTr && txt.includes('Bancable')) {
       return `<span class="st-cell ok">${ICO_OK}${txt}</span>`;
     }
     return txt;
@@ -185,42 +170,53 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('cmp-an13').addEventListener('click', () => renderCmp('an13'));
   document.getElementById('cmp-an4').addEventListener('click', () => renderCmp('an4'));
 
-  // Interactive 3-mechanism proof panel
   const STAGES = [
     {
-      title: 'Arbitrage automatique — Cas Bocage (110 ha · 8 km haies)',
-      meta: 'PAC 2025 / AESN / SYMBIOSE',
+      title: 'Arbitrage automatique sur le cas Bocage (120 ha, 8 km haies)',
+      meta: 'Zéro double comptage',
       rows: [
-        { name: 'Bonus Haies PAC 2025 (20 €/ha)', val: 'Écarté (non-cumul PSE)', cls: 'bad', ico: ICO_BAD, blocked: true },
-        { name: 'PSE Herbe & Bocage AESN (70 €/ha)', val: '+7\u00A0700 €/an', cls: 'ok', ico: ICO_OK },
-        { name: 'Prime Lait Scope 3 (+15 €/1 000 L)', val: '+9\u00A0975 €/an', cls: 'ok', ico: ICO_OK },
-        { name: 'LBC Haies SYMBIOSE (puits séparé)', val: '+1\u00A0229 €/an', cls: 'ok', ico: ICO_OK }
+        { name: 'Bonus haies PAC (20 €/ha)', val: 'Écarté (non-cumul PSE)', cls: 'bad', ico: ICO_BAD, blocked: true },
+        { name: 'PSE Herbe et Bocage (70 €/ha)', val: '+8\u00A0400 €/an', cls: 'ok', ico: ICO_OK },
+        { name: 'Prime lait bas-carbone (+15 €/1 000 L)', val: '+9\u00A0792 €/an', cls: 'ok', ico: ICO_OK },
+        { name: 'Label Bas-Carbone haies (puits séparé)', val: '+1\u00A0229 €/an', cls: 'ok', ico: ICO_OK }
       ],
-      foot: 'Total arbitré (avec Éco-régime & Méteils) : <strong>28\u00A0474 €/an</strong> · 0 double comptage.',
+      foot: 'Total aides environnementales arbitrées : <strong>29\u00A0566 €/an</strong>.',
       query: '?farm=bocage&view=sim'
     },
     {
-      title: 'Paliers physiques coopérative — Blé tendre Calvados',
-      meta: 'Point mort 180,7 €/t · Cours réf. 213 €/t',
+      title: 'Plan de trésorerie 12 mois (avances cultures et décalage PAC)',
+      meta: 'Courbe mensuelle Jan à Déc',
       rows: [
-        { name: 'Palier 1 (20 %) · Seuil 195,7 €/t', val: 'Couvert · Prix ferme', cls: 'ok', ico: ICO_OK },
-        { name: 'Palier 2 (40 %) · Seuil 210,7 €/t', val: 'Couvert · Prix moyen', cls: 'ok', ico: ICO_OK },
-        { name: 'Palier 3 (60 %) · Seuil 225,7 €/t', val: 'En veille · PMG', cls: 'warn', ico: ICO_WARN },
-        { name: 'Ammonitrate 33,5 % (560 €/t · MACF)', val: '83e perc. · Fractionner', cls: 'bad', ico: ICO_BAD }
+        { name: 'Avances engrais et phytos', val: 'Février à mai', cls: 'warn', ico: ICO_WARN },
+        { name: 'Creux de trésorerie Plaine', val: 'Juillet (avant moisson)', cls: 'warn', ico: ICO_WARN },
+        { name: 'Acompte PAC (70 %) et solde (30 %)', val: 'Octobre et décembre', cls: 'ok', ico: ICO_OK },
+        { name: 'Calibrage ligne court terme et agios', val: 'Calculé automatiquement', cls: 'ok', ico: ICO_OK }
       ],
-      foot: 'Contrats physiques coopératives uniquement — <strong>hors produits dérivés</strong>.',
+      foot: 'La somme des 12 mois correspond exactement à votre marge de sécurité annuelle.',
       query: '?farm=plaine&view=radar'
     },
     {
-      title: 'Stress-tests bancaires DSCR (EBE / Annuités)',
-      meta: 'Plaine 160 ha · Annuités 42\u00A0000 €/an',
+      title: 'Assurance récolte MRC et Épargne de précaution DEP',
+      meta: 'Protections climat et fiscalité',
       rows: [
-        { name: 'Situation de base', val: 'S0 1,99× → 2,18×', cls: 'ok', ico: ICO_OK },
-        { name: 'Choc Prix (-25 % grains)', val: 'S0 0,41× → 1,63×', cls: 'ok', ico: ICO_OK },
-        { name: 'Aléa Climat (-20 % rendement)', val: 'S0 0,72× → 1,08×', cls: 'warn', ico: ICO_WARN },
-        { name: 'Double Crise (-15 % px, -15 % rdt, +15 % intr.)', val: 'S0 0,07× → 1,08×', cls: 'warn', ico: ICO_WARN }
+        { name: 'Assurance MRC Plaine (reste à charge 30 %)', val: '3\u00A0456 €/an net', cls: 'ok', ico: ICO_OK },
+        { name: 'Indemnisation déclenchée au-delà de 20 %', val: 'Intégrée aux stress-tests', cls: 'ok', ico: ICO_OK },
+        { name: 'Plafond annuel DEP (Plaine 1 associé)', val: '39\u00A0132 €', cls: 'ok', ico: ICO_OK },
+        { name: 'Plafond annuel DEP (Bocage GAEC 2 assoc.)', val: '69\u00A0873 €', cls: 'ok', ico: ICO_OK }
       ],
-      foot: '<strong>0 défaut bancaire</strong> sur 4 chocs · Passeport PDF A4 prêt comité de crédit.',
+      foot: 'Transparence GAEC appliquée automatiquement selon le nombre d\'associés.',
+      query: '?farm=plaine&view=radar'
+    },
+    {
+      title: 'Stress-tests bancaires après prélèvements privés',
+      meta: 'DSCR = (EBE - Prélèvements) / Annuités',
+      rows: [
+        { name: 'Situation de base (Plaine 160 ha)', val: 'S0 1,30× → 1,45×', cls: 'ok', ico: ICO_OK },
+        { name: 'Choc Intrants +35 % (Plaine)', val: 'S0 0,94× → 1,31×', cls: 'ok', ico: ICO_OK },
+        { name: 'Choc Intrants +35 % (Bocage)', val: 'S0 0,65× → 1,39×', cls: 'ok', ico: ICO_OK },
+        { name: 'Sécheresse fourragère (Bocage)', val: 'S0 0,47× → 1,03×', cls: 'ok', ico: ICO_OK }
+      ],
+      foot: 'Prêt Vert (-0,60 pt) et option différé 24 mois inclus dans le Passeport A4.',
       query: '?farm=plaine&view=passport'
     }
   ];
@@ -252,20 +248,19 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => renderStage(Number(btn.dataset.st)));
   });
 
-  // Billing toggle
   function setBilling(mode) {
     document.getElementById('bill-m').classList.toggle('active', mode === 'm');
     document.getElementById('bill-y').classList.toggle('active', mode === 'y');
     if (mode === 'y') {
       document.getElementById('px-pro').innerHTML = '54 € <small>HT / mois</small>';
-      document.getElementById('px-pro-sub').textContent = 'Facturé 649 € HT / an (-8 %) · Bêta 6 mois offerte';
+      document.getElementById('px-pro-sub').textContent = 'Facturé 649 € HT / an (-8 %), 6 mois gratuits en pilote';
       document.getElementById('px-b2b').innerHTML = '265 € <small>HT / mois</small>';
-      document.getElementById('px-b2b-sub').textContent = '3\u00A0180 €/an (-8 %) · Pack Coop : 910 €/mois (10\u00A0920 €/an)';
+      document.getElementById('px-b2b-sub').textContent = '3\u00A0180 €/an (-8 %), Pack Coop à 910 €/mois';
     } else {
       document.getElementById('px-pro').innerHTML = '59 € <small>HT / mois</small>';
-      document.getElementById('px-pro-sub').textContent = '649 € HT / an (-8 %) · sans engagement pluriannuel';
+      document.getElementById('px-pro-sub').textContent = '649 € HT / an (-8 %), sans engagement pluriannuel';
       document.getElementById('px-b2b').innerHTML = '290 € <small>HT / mois</small>';
-      document.getElementById('px-b2b-sub').textContent = '25 fermes · Pack Coop 100 fermes : 990 €/mois';
+      document.getElementById('px-b2b-sub').textContent = '25 fermes actives, Pack Coop 100 fermes à 990 €/mois';
     }
   }
   document.getElementById('bill-m').addEventListener('click', () => setBilling('m'));

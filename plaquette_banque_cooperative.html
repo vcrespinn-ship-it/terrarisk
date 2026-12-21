@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; base-uri 'self';" />
-  <title>Plaquette Partenaires B2B A4 — TerraRisk</title>
+  <title>Plaquette Partenaires B2B A4 - TerraRisk</title>
   <link rel="icon" type="image/png" href="assets/logo_terrarisk_icone_officiel.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -23,130 +23,53 @@
       --ink-3: #4D575E;
       --brand: #10253A;
       --brand-soft: #EEF3F7;
-      --brand-border: #C5D4E2;
       --ok: #0F5132;
       --ok-bg: #EAF5EE;
-      --ok-border: #B6DCC5;
       --warn: #8A3E05;
       --danger: #9B1C1C;
       --font-display: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
       --font-body: "Source Sans 3", system-ui, -apple-system, sans-serif;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--bg-page);
-      font-family: var(--font-body);
-      color: var(--ink);
-      -webkit-font-smoothing: antialiased;
-    }
+    body { margin: 0; background: var(--bg-page); font-family: var(--font-body); color: var(--ink); -webkit-font-smoothing: antialiased; }
     .bar {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 20px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 16px;
-      font-size: 0.9rem;
-      color: var(--ink-2);
+      background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px;
+      display: flex; justify-content: center; align-items: center; gap: 16px; font-size: 0.9rem; color: var(--ink-2);
     }
     .bar a { color: var(--brand); font-weight: 700; text-decoration: none; }
     .bar a:hover { text-decoration: underline; }
     .bar button {
-      background: var(--brand);
-      color: #FFFFFF;
-      border: none;
-      min-height: 40px;
-      padding: 8px 16px;
-      border-radius: 6px;
-      font-weight: 600;
-      cursor: pointer;
-      font-size: 0.88rem;
-      font-family: inherit;
+      background: var(--brand); color: #FFFFFF; border: none; min-height: 40px;
+      padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.88rem; font-family: inherit;
     }
     .bar button:hover { background: #0A1928; }
 
     .sheet {
-      width: 210mm;
-      height: 297mm;
-      margin: 16px auto;
-      background: var(--surface);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
+      width: 210mm; height: 297mm; margin: 16px auto; background: var(--surface);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12); display: flex; flex-direction: column; overflow: hidden;
     }
     .head {
-      padding: 10mm 14mm 8mm;
-      border-bottom: 2px solid var(--brand);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10mm;
+      padding: 10mm 14mm 8mm; border-bottom: 2px solid var(--brand);
+      display: flex; justify-content: space-between; align-items: center; gap: 10mm;
     }
-    .head h1 {
-      margin: 0 0 2mm;
-      font-family: var(--font-display);
-      font-size: 18.5pt;
-      line-height: 1.1;
-      letter-spacing: -0.025em;
-      color: var(--ink);
-    }
-    .head p {
-      margin: 0;
-      font-size: 9.4pt;
-      color: var(--ink-2);
-      line-height: 1.38;
-    }
-    .head img { height: 16mm; object-fit: contain; flex-shrink: 0; }
+    .head h1 { margin: 0 0 2mm; font-family: var(--font-display); font-size: 18.5pt; line-height: 1.1; letter-spacing: -0.025em; color: var(--ink); }
+    .head p { margin: 0; font-size: 9.4pt; color: var(--ink-2); line-height: 1.38; }
+    .head img { height: 17mm; object-fit: contain; flex-shrink: 0; }
 
-    .body {
-      padding: 6.8mm 14mm 6mm;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 4.8mm;
-    }
+    .body { padding: 6.8mm 14mm 6mm; flex: 1; display: flex; flex-direction: column; gap: 4.8mm; }
     h2 {
-      margin: 0 0 2.5mm;
-      font-family: var(--font-display);
-      font-size: 11.5pt;
-      font-weight: 700;
-      color: var(--brand);
-      padding-bottom: 1.2mm;
-      border-bottom: 1px solid var(--border);
+      margin: 0 0 2.5mm; font-family: var(--font-display); font-size: 11.5pt; font-weight: 700;
+      color: var(--brand); padding-bottom: 1.2mm; border-bottom: 1px solid var(--border);
     }
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3.5mm; }
-    .card {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 3.5mm 4mm;
-      background: var(--canvas);
-    }
-    .card h3 {
-      margin: 0 0 1.4mm;
-      font-family: var(--font-display);
-      font-size: 10pt;
-      color: var(--ink);
-    }
+    .card { border: 1px solid var(--border); border-radius: 8px; padding: 3.5mm 4mm; background: var(--canvas); }
+    .card h3 { margin: 0 0 1.4mm; font-family: var(--font-display); font-size: 10pt; color: var(--ink); }
     .card p { margin: 0; font-size: 9.1pt; color: var(--ink-2); line-height: 1.36; }
 
-    .tbl-box {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 3.2mm;
-      background: var(--surface);
-    }
+    .tbl-box { border: 1px solid var(--border); border-radius: 8px; padding: 3.2mm; background: var(--surface); }
     table { width: 100%; border-collapse: collapse; font-size: 9.1pt; }
     th, td { padding: 2mm 2.4mm; border-bottom: 1px solid var(--border); text-align: left; }
-    th {
-      background: var(--canvas);
-      color: var(--ink-3);
-      font-weight: 700;
-      font-size: 9pt;
-      border-bottom: 1.5px solid var(--border-strong);
-    }
+    th { background: var(--canvas); color: var(--ink-3); font-weight: 700; font-size: 9pt; border-bottom: 1.5px solid var(--border-strong); }
     tr:last-child td { border-bottom: none; }
     td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     td.ok { color: var(--ok); font-weight: 700; }
@@ -155,72 +78,25 @@
     tr.hl td { background: var(--ok-bg); font-weight: 700; color: var(--ink); }
 
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4.5mm; }
-    .pricing {
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      padding: 3.8mm 4.8mm;
-      background: var(--surface);
-    }
-    .pricing.pro {
-      border: 1.5px solid var(--brand);
-      background: var(--brand-soft);
-    }
-    .pricing h3 {
-      margin: 0;
-      font-family: var(--font-display);
-      font-size: 10.2pt;
-      font-weight: 700;
-      color: var(--ink);
-    }
-    .pricing .px {
-      font-size: 15pt;
-      font-weight: 700;
-      color: var(--brand);
-      margin: 1.2mm 0;
-      font-variant-numeric: tabular-nums;
-    }
+    .pricing { border: 1px solid var(--border-strong); border-radius: 8px; padding: 3.8mm 4.8mm; background: var(--surface); }
+    .pricing.pro { border: 1.5px solid var(--brand); background: var(--brand-soft); }
+    .pricing h3 { margin: 0; font-family: var(--font-display); font-size: 10.2pt; font-weight: 700; color: var(--ink); }
+    .pricing .px { font-size: 15pt; font-weight: 700; color: var(--brand); margin: 1.2mm 0; font-variant-numeric: tabular-nums; }
     .pricing .px small { font-size: 9pt; font-weight: 500; color: var(--ink-3); }
-    .pricing ul {
-      margin: 1.6mm 0 0;
-      padding-left: 4mm;
-      font-size: 9.1pt;
-      color: var(--ink-2);
-      line-height: 1.36;
-    }
+    .pricing ul { margin: 1.6mm 0 0; padding-left: 4mm; font-size: 9.1pt; color: var(--ink-2); line-height: 1.36; }
     .pricing li { margin-bottom: 0.7mm; }
 
     .legal {
-      background: var(--canvas);
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      padding: 3.4mm 4.5mm;
-      font-size: 9.1pt;
-      color: var(--ink-2);
-      line-height: 1.38;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4.5mm;
+      background: var(--canvas); border: 1px solid var(--border-strong); border-radius: 8px;
+      padding: 3.4mm 4.5mm; font-size: 9.1pt; color: var(--ink-2); line-height: 1.38;
+      display: flex; align-items: center; justify-content: space-between; gap: 4.5mm;
     }
     .legal strong { color: var(--ink); }
-    .legal img {
-      width: 16.5mm;
-      height: 16.5mm;
-      background: #FFFFFF;
-      padding: 1mm;
-      border-radius: 6px;
-      border: 1px solid var(--border-strong);
-      flex-shrink: 0;
-    }
+    .legal img { width: 16.5mm; height: 16.5mm; background: #FFFFFF; padding: 1mm; border-radius: 6px; border: 1px solid var(--border-strong); flex-shrink: 0; }
 
     .foot {
-      background: var(--panel);
-      border-top: 1px solid var(--border);
-      padding: 3.2mm 14mm;
-      display: flex;
-      justify-content: space-between;
-      font-size: 9pt;
-      color: var(--ink-3);
+      background: var(--panel); border-top: 1px solid var(--border); padding: 3.2mm 14mm;
+      display: flex; justify-content: space-between; font-size: 9pt; color: var(--ink-3);
     }
     .foot strong { color: var(--ink); }
 
@@ -234,7 +110,7 @@
 <body>
   <div class="bar">
     <a href="./">← Retour au site</a>
-    <span>Plaquette Partenaires B2B (Format A4 · 1 page)</span>
+    <span>Plaquette Partenaires B2B (Format A4, 1 page)</span>
     <button type="button" data-print>Exporter en PDF / Imprimer</button>
   </div>
 
@@ -242,75 +118,75 @@
     <div class="head">
       <div>
         <h1>Financer et décarboner les fermes<br />en maîtrisant le risque crédit.</h1>
-        <p>Offre Partenaires B2B (Banques, Coopératives, Centres de gestion) · Format standardisé point mort, aides arbitrées et stress-tests DSCR.</p>
+        <p>Offre banques, coopératives et centres de gestion. Un format standardisé reliant EBE, aides arbitrées, trésorerie 12 mois et stress-tests DSCR.</p>
       </div>
       <img src="assets/logo_terrarisk_officiel.png" alt="TerraRisk" />
     </div>
 
     <div class="body">
       <div>
-        <h2>Valeur métier par typologie de partenaire</h2>
+        <h2>Apport opérationnel par typologie de partenaire</h2>
         <div class="grid-3">
           <div class="card">
-            <h3>Banques Agricoles</h3>
-            <p>Accélérez l'instruction de vos prêts verts avec un <em>Passeport Transition Bankable</em> standardisé : DSCR sous 4 chocs, aides vérifiées sans double comptage, dimensionnement clair des lignes de trésorerie.</p>
+            <h3>Banques agricoles</h3>
+            <p>Instruisez vos prêts verts plus vite avec un Passeport A4 homogène qui réunit DSCR après prélèvements privés sous 4 chocs, aides vérifiées et calibrage clair des lignes court terme.</p>
           </div>
           <div class="card">
-            <h3>Coopératives &amp; Laiteries</h3>
-            <p>Levez le frein financier qui retarde l'entrée de vos adhérents dans vos filières Scope 3 tout en sécurisant leurs contrats physiques (prix ferme, prix moyen, PMG) et votre reporting CSRD.</p>
+            <h3>Coopératives et laiteries</h3>
+            <p>Levez le frein financier qui retarde l'entrée dans vos filières bas-carbone tout en sécurisant les volumes physiques de vos adhérents et votre bilan carbone.</p>
           </div>
           <div class="card">
-            <h3>Cabinets de Gestion</h3>
-            <p>Équipez vos conseillers d'un simulateur Plaine &amp; Bocage à jour des règles PAC 2025, PSE AESN et Label Bas-Carbone en complément direct de vos outils comptables existants.</p>
+            <h3>Centres de gestion</h3>
+            <p>Équipez vos conseillers d'un simulateur Plaine et Bocage intégrant la transparence GAEC, l'assurance MRC et la DEP en complément direct de vos outils comptables.</p>
           </div>
         </div>
       </div>
 
       <div>
-        <h2>Preuve de réduction du risque crédit (DSCR = EBE / Annuités — Calvados An 1–3)</h2>
+        <h2>Résistance crédit mesurée (DSCR après prélèvements privés, Calvados An 1-3)</h2>
         <div class="tbl-box">
           <table>
             <thead>
               <tr>
-                <th>Scénario de choc</th>
+                <th>Indicateur ou scénario de choc</th>
                 <th class="r">Plaine S0</th>
-                <th class="r">Plaine + TerraRisk</th>
+                <th class="r">Plaine TerraRisk</th>
                 <th class="r">Bocage S0</th>
-                <th class="r">Bocage + TerraRisk</th>
+                <th class="r">Bocage TerraRisk</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td>Situation de base</td><td class="r ok">1,99×</td><td class="r ok">2,18×</td><td class="r ok">1,45×</td><td class="r ok">1,72×</td></tr>
-              <tr><td>Choc Prix (-25 % grains / -15 % lait)</td><td class="r ko">0,41×</td><td class="r ok">1,63×</td><td class="r ko">0,32×</td><td class="r warn">0,64× (+14 k€ EBE)</td></tr>
-              <tr><td>Choc Intrants (+40 % N / +35 % soja)</td><td class="r ok">1,56×</td><td class="r ok">2,00×</td><td class="r ko">0,62×</td><td class="r ok">1,38×</td></tr>
-              <tr><td>Double Crise (prix + climat + intrants)</td><td class="r ko">0,07×</td><td class="r ok">1,08× (0 défaut)</td><td class="r ko">0,00× (Déficit)</td><td class="r warn">0,40× (+33 k€ EBE)</td></tr>
-              <tr class="hl"><td>Score Résilience &amp; Impact CO₂</td><td class="r">38/100 · 0 t</td><td class="r ok">94/100 · 161,7 t/an</td><td class="r">25/100 · 0 t</td><td class="r ok">73/100 · 167,4 t/an</td></tr>
+              <tr><td>EBE annuel / Marge de sécurité</td><td class="r">101k / +15,4k €</td><td class="r ok">108k / +23,0k €</td><td class="r">122k / +21,7k €</td><td class="r ok">135k / +36,0k €</td></tr>
+              <tr><td>Situation de base (DSCR)</td><td class="r ok">1,30×</td><td class="r ok">1,45×</td><td class="r ok">1,42×</td><td class="r ok">1,70×</td></tr>
+              <tr><td>Choc Prix (-25 % grains / -15 % lait)</td><td class="r ko">0,00× (Déficit)</td><td class="r warn">0,98× (+51k €)</td><td class="r ko">0,51×</td><td class="r warn">0,82× (+15k €)</td></tr>
+              <tr><td>Choc Intrants (+35 % azote / soja)</td><td class="r ko">0,94×</td><td class="r ok">1,31×</td><td class="r ko">0,65×</td><td class="r ok">1,39×</td></tr>
+              <tr class="hl"><td>Carbone évité ou stocké / an</td><td class="r">0 tCO₂eq</td><td class="r ok">161,5 tCO₂eq/an</td><td class="r">0 tCO₂eq</td><td class="r ok">169,6 tCO₂eq/an</td></tr>
             </tbody>
           </table>
         </div>
       </div>
 
       <div>
-        <h2>Licences Partenaires (Portail Conseil / Marque Blanche)</h2>
+        <h2>Licences partenaires (portail conseil ou marque blanche)</h2>
         <div class="grid-2">
           <div class="pricing">
             <h3>Licence Conseiller / Agence</h3>
-            <div class="px">290 € <small>HT/mois · 265 €/mois annuel</small></div>
+            <div class="px">290 € <small>HT/mois (265 €/mois annuel)</small></div>
             <ul>
               <li>Jusqu'à <strong>25 exploitations actives</strong> par conseiller</li>
-              <li>Export <em>Passeport Transition Bankable</em> co-brandé PDF</li>
-              <li>Moteur d'arbitrage PAC / PSE / LBC maintenu à jour</li>
-              <li>Adapté banques régionales &amp; cabinets (Cerfrance, TGS)</li>
+              <li>Export Passeport Banque A4 co-brandé PDF</li>
+              <li>Moteur d'arbitrage PAC, PSE, MRC et DEP à jour</li>
+              <li>Adapté aux banques régionales et centres de gestion</li>
             </ul>
           </div>
           <div class="pricing pro">
             <h3>Pack Coopérative / Bassin de collecte</h3>
-            <div class="px">990 € <small>HT/mois · 910 €/mois annuel</small></div>
+            <div class="px">990 € <small>HT/mois (910 €/mois annuel)</small></div>
             <ul>
               <li>Jusqu'à <strong>100 exploitations adhérentes</strong> suivies</li>
-              <li>Paramétrage de vos <strong>primes filières &amp; bases locales</strong></li>
-              <li>Tableau de bord agrégé <strong>Scope 3 / tCO₂eq &amp; azote évité</strong></li>
-              <li>Pilote Calvados / Normandie disponible dès 2027</li>
+              <li>Paramétrage de vos primes filières et bases locales</li>
+              <li>Suivi agrégé des tonnes de CO₂ et d'azote évitées</li>
+              <li>Pilote Calvados et Normandie ouvert dès 2027</li>
             </ul>
           </div>
         </div>
@@ -318,16 +194,16 @@
 
       <div class="legal">
         <div>
-          <strong>Conformité &amp; Gouvernance :</strong> TerraRisk est un OAD analytique 100 % hors champ AMF / MIFID II / ORIAS (contrats physiques uniquement, zéro exécution d'ordres). Hébergement souverain UE aligné RGPD &amp; <strong>Charte Data-Agri (FNSEA/JA)</strong> : partage strictement opt-in par l'agriculteur.<br />
-          <strong>Tester le Passeport &amp; les stress-tests en direct :</strong> scannez le QR code ci-contre (sans compte).
+          <strong>Conformité et gouvernance.</strong> TerraRisk est un outil analytique hors activité financière réglementée (contrats physiques uniquement, zéro exécution d'ordres). Toutes les formules sont publiées dans la section Méthodologie et le partage du dossier reste strictement déclenché par l'exploitant.<br />
+          Scannez le QR code ci-contre pour tester le simulateur en direct, sans compte.
         </div>
         <img src="assets/qr_terrarisk_mvp.png" alt="QR Code Démo TerraRisk" />
       </div>
     </div>
 
     <div class="foot">
-      <span><strong>TerraRisk</strong> · Pilote Calvados (14) → Grand Ouest · Porté à l'ESA Angers</span>
-      <span>Site &amp; démo : <strong>vcrespinn-ship-it.github.io/terrarisk/</strong></span>
+      <span><strong>TerraRisk</strong>, pilote Calvados (14)</span>
+      <span>Site et méthodologie sur <strong>vcrespinn-ship-it.github.io/terrarisk/</strong></span>
     </div>
   </div>
   <script src="print.js"></script>
